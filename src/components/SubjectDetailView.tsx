@@ -17,6 +17,7 @@ import {
   Lightbulb,
   Pin,
   Play,
+  RefreshCw,
   RotateCcw,
   Square,
   Trash2,
@@ -47,6 +48,9 @@ interface SubjectDetailViewProps {
   activePackId?: string | null;
   onSelectPack?: (slug: SubjectSlug, packId: string) => void;
   onDeleteLocalPack?: (slug: SubjectSlug, packId: string) => void;
+  onRefreshCommunity?: () => void;
+  loadingCommunity?: boolean;
+  communityError?: string;
   onBack: () => void;
   onToggleKisi: (kisiId: string) => void;
   onToggleBookmark: (slug: SubjectSlug) => void;
@@ -67,6 +71,9 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
   activePackId = null,
   onSelectPack,
   onDeleteLocalPack,
+  onRefreshCommunity,
+  loadingCommunity = false,
+  communityError = '',
   onBack,
   onToggleKisi,
   onToggleBookmark,
@@ -375,15 +382,37 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onOpenImportModal(subject.slug)}
-            className="min-h-[36px] px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-          >
-            <FilePlus2 className="w-3.5 h-3.5" />
-            <span>+ Bagikan Kisi-Kisi / Materi</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {onRefreshCommunity && (
+              <button
+                type="button"
+                onClick={onRefreshCommunity}
+                disabled={loadingCommunity}
+                aria-label="Muat ulang sumber online"
+                className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-[#F7F8FA] hover:border-indigo-300 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 text-indigo-600 ${loadingCommunity ? 'animate-spin' : ''}`}
+                />
+                <span className="hidden sm:inline">Muat Ulang</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onOpenImportModal(subject.slug)}
+              className="min-h-[36px] px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            >
+              <FilePlus2 className="w-3.5 h-3.5" />
+              <span>+ Bagikan Kisi-Kisi / Materi</span>
+            </button>
+          </div>
         </div>
+
+        {communityError && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            Gagal sinkronisasi online: {communityError}
+          </div>
+        )}
 
         {packs.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-[#F7F8FA] px-3.5 py-2.5 text-xs text-slate-500">

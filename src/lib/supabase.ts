@@ -24,6 +24,33 @@ export function verifyAdminPasscode(input: string): boolean {
   return input.trim() === adminPasscode;
 }
 
+function formatSupabaseError(message: string): string {
+  if (/permission denied/i.test(message)) {
+    return `${message} - Jalankan query GRANT (lihat supabase_schema.sql) di Supabase SQL Editor untuk role anon & authenticated.`;
+  }
+  return message;
+}
+
+export function subscribeCommunityChanges(onChange: () => void): () => void {
+  const client = getSupabaseClient();
+  if (!client) return () => {};
+
+  const channel = client
+    .channel('community_items_live')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'community_items' },
+      () => {
+        onChange();
+      }
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}
+
 export async function fetchCommunityItems(
   subjectSlug?: SubjectSlug
 ): Promise<{ items: CommunityItem[]; error?: string }> {
@@ -35,7 +62,7 @@ export async function fetchCommunityItems(
     .from('community_items')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(50);
+    .limit(200);
 
   if (subjectSlug) {
     query = query.eq('subject_slug', subjectSlug);
@@ -43,7 +70,7 @@ export async function fetchCommunityItems(
 
   const { data, error } = await query;
   if (error) {
-    return { items: [], error: error.message };
+    return { items: [], error: formatSupabaseError(error.message) };
   }
   return { items: (data as CommunityItem[]) || [] };
 }
@@ -66,7 +93,7 @@ export async function publishCommunityItem(payload: {
     .single();
 
   if (error) {
-    return { error: error.message };
+    return { error: formatSupabaseError(error.message) };
   }
   return { item: data as CommunityItem };
 }
@@ -84,7 +111,7 @@ export async function deleteCommunityItem(
   }
   const { error } = await client.from('community_items').delete().eq('id', id);
   if (error) {
-    return { ok: false, error: error.message };
+    return { ok: false, error: formatSupabaseError(error.message) };
   }
   return { ok: true };
 }

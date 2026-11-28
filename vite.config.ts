@@ -26,6 +26,8 @@ export default defineConfig({
         ]
       },
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,jpg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024
       }

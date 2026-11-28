@@ -6,10 +6,12 @@ import {
   Copy,
   Download,
   FileJson,
+  FileUp,
   FormInput,
   Link2,
   Plus,
   Send,
+  Square,
   Trash2,
   Upload,
   X
@@ -112,6 +114,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
 
   // Form Biasa states: Kisi-Kisi
   const [kisiLinesText, setKisiLinesText] = useState('');
+  const [parsingKisiFile, setParsingKisiFile] = useState(false);
 
   // Form Biasa states: Materi
   const [draftChapters, setDraftChapters] = useState<Chapter[]>([]);
@@ -432,10 +435,6 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
       });
       return;
     }
-    if (!senderName.trim()) {
-      setStatusMsg({ type: 'err', text: 'Isi Nama Pengirim (misal: Joko) sebelum mengirim ke Komunitas.' });
-      return;
-    }
     try {
       const data = collectPayload();
       setPublishing(true);
@@ -484,6 +483,41 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
       setStatusMsg(null);
     };
     reader.readAsText(file);
+  };
+
+  const handleKisiFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setParsingKisiFile(true);
+    setStatusMsg(null);
+    try {
+      const { parseKisiFile } = await import('../lib/kisiFileParser');
+      const res = await parseKisiFile(file);
+      if (res.lines.length === 0) {
+        setStatusMsg({
+          type: 'err',
+          text: `Tidak ditemukan daftar indikator pada file "${file.name}". Coba salin teksnya langsung atau gunakan format .docx/.txt/.csv.`
+        });
+      } else {
+        const joined = res.lines.join('\n');
+        setKisiLinesText((prev) => (prev.trim() ? `${prev.trim()}\n${joined}` : joined));
+        if (!packTitle.trim()) {
+          setPackTitle(file.name.replace(/\.[^.]+$/, ''));
+        }
+        setStatusMsg({
+          type: 'ok',
+          text: `Berhasil mengekstrak ${res.detectedCount} indikator kisi-kisi dari ${res.sourceFormat} (${file.name}). Cek pratinjau checklist di bawah!`
+        });
+      }
+    } catch (err) {
+      setStatusMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal membaca file kisi-kisi.'
+      });
+    } finally {
+      setParsingKisiFile(false);
+    }
   };
 
   const handleCopyTemplate = async () => {
@@ -589,11 +623,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                 setTab(t.id);
                 setStatusMsg(null);
               }}
-              className={`min-h-[40px] rounded-xl text-xs font-semibold border transition-colors ${
-                tab === t.id
+              className={`min-h-[40px] rounded-xl text-xs font-semibold border transition-colors ${tab === t.id
                   ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
                   : 'border-slate-200/80 text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               {t.label}
             </button>
@@ -604,11 +637,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
           {statusMsg && (
             <div
-              className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-                statusMsg.type === 'ok'
+              className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${statusMsg.type === 'ok'
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                   : 'border-rose-300 bg-rose-50 text-rose-700'
-              }`}
+                }`}
             >
               {statusMsg.text}
             </div>
@@ -625,11 +657,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                       setInputMode('form');
                       setStatusMsg(null);
                     }}
-                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                      inputMode === 'form'
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${inputMode === 'form'
                         ? 'bg-slate-900 text-white'
                         : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                      }`}
                   >
                     <FormInput className="w-3.5 h-3.5" />
                     <span>Form Biasa (Mudah)</span>
@@ -640,11 +671,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                       setInputMode('json');
                       setStatusMsg(null);
                     }}
-                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                      inputMode === 'json'
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${inputMode === 'json'
                         ? 'bg-slate-900 text-white'
                         : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                      }`}
                   >
                     <FileJson className="w-3.5 h-3.5" />
                     <span>Mode JSON (Lanjutan)</span>
@@ -764,33 +794,30 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setFormSection('kisi')}
-                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${
-                        formSection === 'kisi'
+                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${formSection === 'kisi'
                           ? 'bg-white text-indigo-700 shadow-sm'
                           : 'text-slate-600'
-                      }`}
+                        }`}
                     >
                       Kisi-Kisi ({parsedFormKisi.length})
                     </button>
                     <button
                       type="button"
                       onClick={() => setFormSection('materi')}
-                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${
-                        formSection === 'materi'
+                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${formSection === 'materi'
                           ? 'bg-white text-indigo-700 shadow-sm'
                           : 'text-slate-600'
-                      }`}
+                        }`}
                     >
                       Materi ({draftChapterCount})
                     </button>
                     <button
                       type="button"
                       onClick={() => setFormSection('kuis')}
-                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${
-                        formSection === 'kuis'
+                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${formSection === 'kuis'
                           ? 'bg-white text-indigo-700 shadow-sm'
                           : 'text-slate-600'
-                      }`}
+                        }`}
                     >
                       Latihan Soal ({draftQuizCount})
                     </button>
@@ -798,13 +825,43 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
 
                   {/* Form Subtab 1: Kisi-Kisi */}
                   {formSection === 'kisi' && (
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
+                      {/* File Upload Kisi-Kisi Dropzone */}
+                      <label className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/60 hover:bg-indigo-50 px-3.5 py-2.5 cursor-pointer transition-colors">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-white border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0">
+                            <FileUp className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-semibold text-indigo-900">
+                              {parsingKisiFile
+                                ? 'Membaca file kisi-kisi...'
+                                : 'Upload File Kisi-Kisi (PDF, Word .docx, .txt, .csv)'}
+                            </div>
+                            <div className="text-[11px] text-indigo-700/80">
+                              Otomatis diubah jadi tatanan checklist website
+                            </div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 self-start sm:self-center px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold">
+                          {parsingKisiFile ? 'Memproses...' : 'Pilih File'}
+                        </span>
+                        <input
+                          id="kisi-file-upload"
+                          type="file"
+                          accept=".pdf,.docx,.txt,.md,.csv,.tsv"
+                          disabled={parsingKisiFile}
+                          onChange={(e) => void handleKisiFileUpload(e)}
+                          className="sr-only"
+                        />
+                      </label>
+
                       <div className="flex items-center justify-between">
                         <label
                           htmlFor="form-kisi-textarea"
                           className="text-xs font-semibold text-slate-700"
                         >
-                          Tempel / Ketik Kisi-Kisi (1 baris = 1 indikator)
+                          Atau Tempel / Edit Kisi-Kisi (1 baris = 1 checklist)
                         </label>
                         <span className="font-mono-num text-[11px] font-semibold text-indigo-600">
                           {parsedFormKisi.length} indikator
@@ -812,17 +869,51 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                       </div>
                       <textarea
                         id="form-kisi-textarea"
-                        rows={6}
+                        rows={5}
                         value={kisiLinesText}
                         onChange={(e) => setKisiLinesText(e.target.value)}
                         placeholder={
-                          'Contoh:\nMenentukan struktur sel prokariotik dan eukariotik\nTransport Membran | Membedakan difusi, osmosis, dan transpor aktif'
+                          'Upload file guru di atas atau tempel manual:\nSel | Membedakan organel sel tumbuhan dan hewan\nTranspor Membran | Menjelaskan mekanisme difusi dan osmosis'
                         }
                         className="w-full rounded-xl border border-slate-200 bg-[#F7F8FA] p-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500"
                       />
                       <p className="text-[11px] text-slate-500">
-                        Tips: Pakai tanda <code className="font-mono-num bg-slate-100 px-1 rounded">|</code> jika ingin memisahkan <strong>Topik | Indikator</strong>.
+                        Tips: Pakai tanda <code className="font-mono-num bg-slate-100 px-1 rounded">|</code> untuk memisahkan <strong>Topik | Indikator</strong>.
                       </p>
+
+                      {parsedFormKisi.length > 0 && (
+                        <div className="rounded-xl border border-slate-200 bg-[#F7F8FA] p-3 space-y-2">
+                          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                            <span>Pratinjau Tatanan Checklist Website</span>
+                            <span className="font-mono-num text-indigo-600">
+                              {parsedFormKisi.length} item siap diceklis
+                            </span>
+                          </div>
+                          <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                            {parsedFormKisi.map((item) => (
+                              <div
+                                key={item.id}
+                                className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2 flex items-start gap-2"
+                              >
+                                <Square className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                <div className="min-w-0 flex-1 text-[11px] leading-snug">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-mono-num font-bold text-indigo-600">
+                                      {item.code}
+                                    </span>
+                                    <span className="font-semibold text-slate-800">
+                                      {item.topic}
+                                    </span>
+                                  </div>
+                                  <div className="text-slate-600 line-clamp-2">
+                                    {item.indicator}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -925,11 +1016,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                             setQType('mcq');
                             setQCorrectIdx(0);
                           }}
-                          className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold border ${
-                            qType === 'mcq'
+                          className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold border ${qType === 'mcq'
                               ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
                               : 'border-slate-200 text-slate-600'
-                          }`}
+                            }`}
                         >
                           Pilihan Ganda
                         </button>
@@ -939,11 +1029,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                             setQType('tf');
                             setQCorrectIdx(0);
                           }}
-                          className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold border ${
-                            qType === 'tf'
+                          className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold border ${qType === 'tf'
                               ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
                               : 'border-slate-200 text-slate-600'
-                          }`}
+                            }`}
                         >
                           Benar / Salah
                         </button>
@@ -1058,34 +1147,61 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
 
               {/* Action Buttons */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleSaveToDevice}
-                  className="min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold transition-colors"
-                >
-                  Simpan ke Perangkat
-                </button>
-                <button
-                  type="button"
-                  onClick={handleGenerateShareLink}
-                  className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-[#F7F8FA] hover:border-indigo-300 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5"
-                >
-                  <Link2 className="w-4 h-4 text-indigo-600" />
-                  <span>Buat Share Link (WA)</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={publishing}
-                  onClick={() => void handlePublishToCommunity()}
-                  className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                    isSupabaseConfigured
-                      ? 'bg-indigo-600 hover:bg-indigo-500 text-white'
-                      : 'border border-slate-200 bg-white text-slate-500 hover:border-slate-300'
-                  }`}
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{publishing ? 'Mengirim...' : 'Kirim ke Komunitas'}</span>
-                </button>
+                {isSupabaseConfigured ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={publishing}
+                      onClick={() => void handlePublishToCommunity()}
+                      className="min-h-[44px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{publishing ? 'Mengirim...' : 'Kirim ke Semua (Online)'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveToDevice}
+                      className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-[#F7F8FA] hover:border-indigo-300 text-xs font-semibold text-slate-800 transition-colors"
+                    >
+                      Simpan Lokal Saja
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleGenerateShareLink}
+                      className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-[#F7F8FA] hover:border-indigo-300 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Link2 className="w-4 h-4 text-indigo-600" />
+                      <span>Buat Share Link (WA)</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleSaveToDevice}
+                      className="min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold transition-colors"
+                    >
+                      Simpan ke Perangkat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleGenerateShareLink}
+                      className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-[#F7F8FA] hover:border-indigo-300 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Link2 className="w-4 h-4 text-indigo-600" />
+                      <span>Buat Share Link (WA)</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={publishing}
+                      onClick={() => void handlePublishToCommunity()}
+                      className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-slate-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Kirim ke Komunitas</span>
+                    </button>
+                  </>
+                )}
               </div>
 
               {shareUrl && (

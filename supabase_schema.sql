@@ -25,3 +25,6 @@ create policy "Public insert community items"
 create policy "Public delete community items"
   on public.community_items for delete
   using (true);
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, delete on table public.community_items to anon, authenticated;

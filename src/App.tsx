@@ -21,7 +21,11 @@ import {
   removeImportedPack,
   saveProgress
 } from './lib/storage';
-import { fetchCommunityItems, isSupabaseConfigured } from './lib/supabase';
+import {
+  fetchCommunityItems,
+  isSupabaseConfigured,
+  subscribeCommunityChanges
+} from './lib/supabase';
 import { getActivePackId, getResolvedSubject, getSubjectPacks } from './lib/subjectUtils';
 import {
   Chapter,
@@ -42,6 +46,8 @@ export const App: React.FC = () => {
   const [activeSubjectSlug, setActiveSubjectSlug] = useState<SubjectSlug | null>(null);
   const [subjectInitialTab, setSubjectInitialTab] = useState<'kisi' | 'materi' | 'kuis'>('kisi');
   const [communityItems, setCommunityItems] = useState<CommunityItem[]>([]);
+  const [loadingCommunity, setLoadingCommunity] = useState(false);
+  const [communityError, setCommunityError] = useState('');
 
   const [cmdOpen, setCmdOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -50,15 +56,49 @@ export const App: React.FC = () => {
 
   const refreshCommunity = useCallback(async () => {
     if (!isSupabaseConfigured) return;
+    setLoadingCommunity(true);
     const res = await fetchCommunityItems();
-    if (!res.error) {
+    setLoadingCommunity(false);
+    if (res.error) {
+      setCommunityError(res.error);
+    } else {
+      setCommunityError('');
       setCommunityItems(res.items);
     }
   }, []);
 
   useEffect(() => {
+    if (!isSupabaseConfigured) return;
     void refreshCommunity();
+    const unsubscribe = subscribeCommunityChanges(() => {
+      void refreshCommunity();
+    });
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshCommunity();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshCommunity();
+      }
+    }, 30000);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      window.clearInterval(intervalId);
+    };
   }, [refreshCommunity]);
+
+  useEffect(() => {
+    if (activeSubjectSlug && isSupabaseConfigured) {
+      void refreshCommunity();
+    }
+  }, [activeSubjectSlug, refreshCommunity]);
 
   // Keep Crisp Light Mode active and persist progress
   useEffect(() => {
@@ -234,8 +274,8 @@ export const App: React.FC = () => {
       newPack.kisiKisi.length > 0
         ? 'kisi'
         : newPack.chapters.length > 0
-        ? 'materi'
-        : 'kuis';
+          ? 'materi'
+          : 'kuis';
     handleOpenSubject(payload.subjectSlug, bestTab);
   };
 
@@ -297,6 +337,9 @@ export const App: React.FC = () => {
                 activePackId={activeSubjectPackId}
                 onSelectPack={handleSelectPack}
                 onDeleteLocalPack={handleDeleteLocalPack}
+                onRefreshCommunity={isSupabaseConfigured ? () => void refreshCommunity() : undefined}
+                loadingCommunity={loadingCommunity}
+                communityError={communityError}
                 onBack={() => setActiveSubjectSlug(null)}
                 onToggleKisi={handleToggleKisi}
                 onToggleBookmark={handleToggleBookmark}

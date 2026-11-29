@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CommandPalette } from './components/CommandPalette';
+import { DiscussionView } from './components/DiscussionView';
 import { DynamicStudyPill } from './components/DynamicStudyPill';
 import { ImportExportModal } from './components/ImportExportModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -322,6 +323,32 @@ export const App: React.FC = () => {
     showToast('Kiriman berhasil ditarik dan dihapus dari komunitas.');
   };
 
+  const handleChangeChatDisplayName = (name: string) => {
+    setProgress((p) => ({
+      ...p,
+      chatDisplayName: name
+    }));
+  };
+
+  const handleRecordOwnedDiscussionId = (id: string) => {
+    if (!id) return;
+    setProgress((p) => {
+      const prev = p.ownedDiscussionIds || [];
+      if (prev.includes(id)) return p;
+      return {
+        ...p,
+        ownedDiscussionIds: [id, ...prev.slice(0, 199)]
+      };
+    });
+  };
+
+  const handleRemoveOwnedDiscussionId = (id: string) => {
+    setProgress((p) => ({
+      ...p,
+      ownedDiscussionIds: (p.ownedDiscussionIds || []).filter((item) => item !== id)
+    }));
+  };
+
   const handleAcceptSharedQuiz = (payload: SharedQuizPayload) => {
     const newPack: MaterialPack = {
       id: `shared-${Date.now()}`,
@@ -437,6 +464,16 @@ export const App: React.FC = () => {
                 communityItems={communityItems}
                 onOpenSubject={(slug) => handleOpenSubject(slug, 'kisi')}
                 onTogglePin={handleTogglePin}
+              />
+            ) : activeTab === 'discussion' ? (
+              <DiscussionView
+                selectedClass={progress.selectedClass}
+                chatDisplayName={progress.chatDisplayName || ''}
+                ownedDiscussionIds={progress.ownedDiscussionIds || []}
+                onChangeDisplayName={handleChangeChatDisplayName}
+                onRecordOwnedMessageId={handleRecordOwnedDiscussionId}
+                onRemoveOwnedMessageId={handleRemoveOwnedDiscussionId}
+                onToast={showToast}
               />
             ) : (
               <TipsView

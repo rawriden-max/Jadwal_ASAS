@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { CommunityItem, SubjectSlug } from '../types';
+import { ClassId, CommunityItem, DiscussionMessage, SubjectSlug } from '../types';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -126,6 +126,116 @@ export async function deleteOwnedCommunityItem(
   const { error } = await client.from('community_items').delete().eq('id', id);
   if (error) {
     return { ok: false, error: formatSupabaseError(error.message) };
+  }
+  return { ok: true };
+}
+
+function formatDiscussionError(message: string): string {
+  if (/does not exist|could not find the table/i.test(message)) {
+    return 'Tabel discussion_messages belum dibuat di Supabase. Jalankan SQL terbaru di supabase_schema.sql pada Supabase SQL Editor.';
+  }
+  return formatSupabaseError(message);
+}
+
+export function subscribeDiscussionChanges(roomId: string, onChange: () => void): () => void {
+  const client = getSupabaseClient();
+  if (!client) return () => {};
+
+  const channel = client
+    .channel(`discussion_${roomId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'discussion_messages',
+        filter: `room_id=eq.${roomId}`
+      },
+      () => {
+        onChange();
+      }
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}
+
+export async function fetchDiscussionMessages(
+  roomId: string
+): Promise<{ messages: DiscussionMessage[]; error?: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { messages: [] };
+  }
+  const { data, error } = await client
+    .from('discussion_messages')
+    .select('*')
+    .eq('room_id', roomId)
+    .order('created_at', { ascending: false })
+    .limit(150);
+
+  if (error) {
+    return { messages: [], error: formatDiscussionError(error.message) };
+  }
+  const rows = ((data as DiscussionMessage[]) || []).slice().reverse();
+  return { messages: rows };
+}
+
+export async function sendDiscussionMessage(payload: {
+  room_id: string;
+  author_name: string;
+  class_id: ClassId;
+  content: string;
+  reply_to_id?: string | null;
+  reply_to_author?: string | null;
+  reply_to_excerpt?: string | null;
+}): Promise<{ message?: DiscussionMessage; error?: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { error: 'Supabase belum dikonfigurasi pada environment.' };
+  }
+  const { data, error } = await client
+    .from('discussion_messages')
+    .insert([payload])
+    .select()
+    .single();
+
+  if (error) {
+    return { error: formatDiscussionError(error.message) };
+  }
+  return { message: data as DiscussionMessage };
+}
+
+export async function deleteOwnedDiscussionMessage(
+  id: string
+): Promise<{ ok: boolean; error?: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { ok: false, error: 'Supabase belum dikonfigurasi.' };
+  }
+  const { error } = await client.from('discussion_messages').delete().eq('id', id);
+  if (error) {
+    return { ok: false, error: formatDiscussionError(error.message) };
+  }
+  return { ok: true };
+}
+
+export async function deleteDiscussionMessageAdmin(
+  id: string,
+  passcode: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!verifyAdminPasscode(passcode)) {
+    return { ok: false, error: 'Admin Passcode tidak valid.' };
+  }
+  const client = getSupabaseClient();
+  if (!client) {
+    return { ok: false, error: 'Supabase belum dikonfigurasi.' };
+  }
+  const { error } = await client.from('discussion_messages').delete().eq('id', id);
+  if (error) {
+    return { ok: false, error: formatDiscussionError(error.message) };
   }
   return { ok: true };
 }

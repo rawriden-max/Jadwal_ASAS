@@ -161,6 +161,8 @@ export interface UserProgress {
   importedPacks?: Partial<Record<SubjectSlug, MaterialPack[]>>;
   selectedPackBySubject?: Partial<Record<SubjectSlug, string>>;
   ownedCommunityIds?: string[];
+  chatDisplayName?: string;
+  ownedDiscussionIds?: string[];
   h1Checklist: string[];
 }
 
@@ -189,5 +191,17 @@ export interface CommunityItem {
     chapters?: Chapter[];
     kisiKisi?: KisiKisiItem[];
   };
+  created_at: string;
+}
+
+export interface DiscussionMessage {
+  id: string;
+  room_id: string;
+  author_name: string;
+  class_id: ClassId;
+  content: string;
+  reply_to_id?: string | null;
+  reply_to_author?: string | null;
+  reply_to_excerpt?: string | null;
   created_at: string;
 }

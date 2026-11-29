@@ -1,8 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { BookOpen, Calendar, Database, Lightbulb } from 'lucide-react';
+import { BookOpen, Calendar, Database, Lightbulb, MessageCircle } from 'lucide-react';
 
-export type NavTab = 'schedule' | 'subjects' | 'tips';
+export type NavTab = 'schedule' | 'subjects' | 'discussion' | 'tips';
 
 interface SidebarRailProps {
   activeTab: NavTab;
@@ -18,6 +18,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
   const navItems: { id: NavTab; label: string; icon: React.FC<{ className?: string }> }[] = [
     { id: 'schedule', label: 'Jadwal', icon: Calendar },
     { id: 'subjects', label: 'Mata Pelajaran', icon: BookOpen },
+    { id: 'discussion', label: 'Ruang Diskusi', icon: MessageCircle },
     { id: 'tips', label: 'Tips', icon: Lightbulb }
   ];
 

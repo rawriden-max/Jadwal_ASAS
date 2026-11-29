@@ -24,6 +24,8 @@ export const DEFAULT_PROGRESS: UserProgress = {
   importedPacks: {},
   selectedPackBySubject: {},
   ownedCommunityIds: [],
+  chatDisplayName: '',
+  ownedDiscussionIds: [],
   h1Checklist: []
 };
 
@@ -55,6 +57,8 @@ export function loadProgress(): UserProgress {
           ? parsed.selectedPackBySubject
           : {},
       ownedCommunityIds: Array.isArray(parsed.ownedCommunityIds) ? parsed.ownedCommunityIds : [],
+      chatDisplayName: typeof parsed.chatDisplayName === 'string' ? parsed.chatDisplayName : '',
+      ownedDiscussionIds: Array.isArray(parsed.ownedDiscussionIds) ? parsed.ownedDiscussionIds : [],
       h1Checklist: Array.isArray(parsed.h1Checklist) ? parsed.h1Checklist : []
     };
   } catch {

@@ -67,3 +67,45 @@ begin
 exception
   when duplicate_object then null;
 end $$;
+
+-- Schema Supabase untuk Lencana & Timeout Ruang Diskusi - ASAS Hub MAN 19 Jakarta
+create table if not exists public.discussion_user_roles (
+  normalized_name text primary key,
+  display_name text not null,
+  badge_label text null,
+  badge_tone text not null default 'cream',
+  muted_until timestamptz null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.discussion_user_roles enable row level security;
+
+drop policy if exists "Public read discussion roles" on public.discussion_user_roles;
+create policy "Public read discussion roles"
+  on public.discussion_user_roles for select
+  using (true);
+
+drop policy if exists "Public insert discussion roles" on public.discussion_user_roles;
+create policy "Public insert discussion roles"
+  on public.discussion_user_roles for insert
+  with check (true);
+
+drop policy if exists "Public update discussion roles" on public.discussion_user_roles;
+create policy "Public update discussion roles"
+  on public.discussion_user_roles for update
+  using (true)
+  with check (true);
+
+drop policy if exists "Public delete discussion roles" on public.discussion_user_roles;
+create policy "Public delete discussion roles"
+  on public.discussion_user_roles for delete
+  using (true);
+
+grant select, insert, update, delete on table public.discussion_user_roles to anon, authenticated;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.discussion_user_roles;
+exception
+  when duplicate_object then null;
+end $$;

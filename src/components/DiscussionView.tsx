@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Award,
   BookOpen,
   Check,
   ChevronDown,
@@ -12,8 +13,10 @@ import {
   Reply,
   Search,
   Send,
+  Shield,
   Trash2,
   Users,
+  VolumeX,
   X
 } from 'lucide-react';
 import { ALL_SUBJECTS } from '../data/subjects';
@@ -21,12 +24,17 @@ import {
   deleteDiscussionMessageAdmin,
   deleteOwnedDiscussionMessage,
   fetchDiscussionMessages,
+  fetchDiscussionRoles,
   isSupabaseConfigured,
+  normalizeAuthorKey,
   sendDiscussionMessage,
-  subscribeDiscussionChanges
+  subscribeDiscussionChanges,
+  subscribeDiscussionRoles,
+  upsertDiscussionRole,
+  verifyAdminPasscode
 } from '../lib/supabase';
-import { ALL_CLASSES, ClassId, DiscussionMessage } from '../types';
-import { CreatorBadge, parseAuthorBadge } from './CreatorBadge';
+import { ALL_CLASSES, BadgeTone, ClassId, DiscussionMessage, DiscussionUserRole } from '../types';
+import { CreatorBadge, parseAuthorBadge, RoleBadge } from './CreatorBadge';
 
 interface DiscussionViewProps {
   selectedClass: ClassId;
@@ -46,8 +54,61 @@ interface RoomDescriptor {
 }
 
 const LOCAL_DISCUSSION_STORAGE_KEY = 'asas_hub_local_discussion_v1';
+const LOCAL_ROLES_STORAGE_KEY = 'asas_hub_local_discussion_roles_v1';
+const CREATOR_UNLOCK_SESSION_KEY = 'asas_hub_creator_admin_unlocked_v1';
 const MAX_MESSAGE_LENGTH = 600;
 const SEND_COOLDOWN_MS = 2000;
+
+const PRESET_BADGES: { label: string; tone: BadgeTone }[] = [
+  { label: 'Guru', tone: 'emerald' },
+  { label: 'PJ Mapel', tone: 'gold' },
+  { label: 'Pengurus', tone: 'maroon' }
+];
+
+const BADGE_TONE_OPTIONS: { tone: BadgeTone; label: string }[] = [
+  { tone: 'emerald', label: 'Hijau' },
+  { tone: 'gold', label: 'Emas' },
+  { tone: 'maroon', label: 'Marun' },
+  { tone: 'cream', label: 'Krem' }
+];
+
+function readLocalRolesStore(): Record<string, DiscussionUserRole> {
+  try {
+    const raw = localStorage.getItem(LOCAL_ROLES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, DiscussionUserRole>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalRolesStore(store: Record<string, DiscussionUserRole>): void {
+  try {
+    localStorage.setItem(LOCAL_ROLES_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Abaikan jika penyimpanan browser penuh
+  }
+}
+
+function getMuteRemainingMs(role: DiscussionUserRole | undefined, nowMs: number): number {
+  if (!role?.muted_until) return 0;
+  const untilMs = new Date(role.muted_until).getTime();
+  if (!Number.isFinite(untilMs) || untilMs <= nowMs) return 0;
+  return untilMs - nowMs;
+}
+
+function formatRemainingDuration(ms: number): string {
+  const totalSec = Math.max(1, Math.ceil(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  if (mins >= 60) {
+    const hrs = Math.floor(mins / 60);
+    const remMins = mins % 60;
+    return `${hrs}j ${remMins}m`;
+  }
+  return mins > 0 ? `${mins}m ${secs}d` : `${secs} detik`;
+}
 
 function readLocalDiscussionStore(): Record<string, DiscussionMessage[]> {
   try {
@@ -106,6 +167,24 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
   const [sending, setSending] = useState(false);
   const [cooldownUntil, setCooldownUntil] = useState<number>(0);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+
+  const [rolesMap, setRolesMap] = useState<Record<string, DiscussionUserRole>>({});
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(CREATOR_UNLOCK_SESSION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [modTarget, setModTarget] = useState<{
+    rawName: string;
+    cleanName: string;
+    normalizedKey: string;
+  } | null>(null);
+  const [customBadgeDraft, setCustomBadgeDraft] = useState('');
+  const [customBadgeTone, setCustomBadgeTone] = useState<BadgeTone>('cream');
+  const [savingModeration, setSavingModeration] = useState(false);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -210,6 +289,44 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
     prevMsgCountRef.current = messages.length;
   }, [messages.length, activeRoomId]);
 
+  const loadRoles = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setRolesMap(readLocalRolesStore());
+      return;
+    }
+    const { roles } = await fetchDiscussionRoles();
+    const map: Record<string, DiscussionUserRole> = {};
+    for (const r of roles) {
+      map[r.normalized_name] = r;
+    }
+    setRolesMap(map);
+  }, []);
+
+  useEffect(() => {
+    void loadRoles();
+    if (!isSupabaseConfigured) return;
+    const unsubscribe = subscribeDiscussionRoles(() => {
+      void loadRoles();
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, [loadRoles]);
+
+  const currentAuthorParsed = parseAuthorBadge(chatDisplayName);
+  const isCreatorUser = currentAuthorParsed.isCreator;
+  const myRole = chatDisplayName.trim() ? rolesMap[normalizeAuthorKey(chatDisplayName)] : undefined;
+  const myMuteRemainingMs = isCreatorUser ? 0 : getMuteRemainingMs(myRole, nowTick);
+
+  useEffect(() => {
+    if (myMuteRemainingMs <= 0 && !modTarget) return;
+    setNowTick(Date.now());
+    const id = window.setInterval(() => {
+      setNowTick(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [myMuteRemainingMs > 0, modTarget]);
+
   const handleSaveName = () => {
     const cleaned = nameDraft.trim().slice(0, 60);
     if (!cleaned) {
@@ -240,6 +357,10 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
   };
 
   const handleSendMessage = async () => {
+    if (myMuteRemainingMs > 0) {
+      onToast(`Kamu sedang di-mute (${formatRemainingDuration(myMuteRemainingMs)} tersisa).`);
+      return;
+    }
     const effectiveName = (chatDisplayName.trim() || nameDraft.trim()).slice(0, 60);
     if (!effectiveName) {
       onToast('Isi nama kamu dulu sebelum mengirim pesan.');
@@ -307,8 +428,11 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
   const handleDeleteMessage = async (msg: DiscussionMessage) => {
     const isOwned = ownedDiscussionIds.includes(msg.id);
 
-    if (isOwned) {
-      const confirmed = window.confirm('Tarik dan hapus pesan ini dari Ruang Diskusi?');
+    if (isOwned || (isCreatorUser && adminUnlocked)) {
+      const promptText = isOwned
+        ? 'Tarik dan hapus pesan ini dari Ruang Diskusi?'
+        : `Hapus pesan dari ${parseAuthorBadge(msg.author_name).displayName} sebagai Creator?`;
+      const confirmed = window.confirm(promptText);
       if (!confirmed) return;
 
       if (!isSupabaseConfigured) {
@@ -317,19 +441,19 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
         store[activeRoomId] = nextList;
         writeLocalDiscussionStore(store);
         setMessages(nextList);
-        onRemoveOwnedMessageId(msg.id);
-        onToast('Pesan berhasil ditarik.');
+        if (isOwned) onRemoveOwnedMessageId(msg.id);
+        onToast(isOwned ? 'Pesan berhasil ditarik.' : 'Pesan berhasil dihapus.');
         return;
       }
 
       const res = await deleteOwnedDiscussionMessage(msg.id);
       if (!res.ok) {
-        onToast(res.error || 'Gagal menarik pesan.');
+        onToast(res.error || 'Gagal menghapus pesan.');
         return;
       }
       setMessages((prev) => prev.filter((m) => m.id !== msg.id));
-      onRemoveOwnedMessageId(msg.id);
-      onToast('Pesan berhasil ditarik.');
+      if (isOwned) onRemoveOwnedMessageId(msg.id);
+      onToast(isOwned ? 'Pesan berhasil ditarik.' : 'Pesan berhasil dihapus.');
       return;
     }
 
@@ -355,7 +479,82 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
     onToast('Pesan berhasil dihapus oleh admin.');
   };
 
-  const currentAuthorParsed = parseAuthorBadge(chatDisplayName);
+  const handleAuthorClick = (rawAuthorName: string) => {
+    if (!isCreatorUser) return;
+    const parsed = parseAuthorBadge(rawAuthorName);
+    if (parsed.isCreator) return;
+
+    if (!adminUnlocked) {
+      const passcode = window.prompt('Verifikasi Admin Passcode untuk membuka panel moderasi Creator:');
+      if (!passcode || !verifyAdminPasscode(passcode)) {
+        if (passcode !== null) {
+          onToast('Admin Passcode tidak valid.');
+        }
+        return;
+      }
+      try {
+        sessionStorage.setItem(CREATOR_UNLOCK_SESSION_KEY, '1');
+      } catch {
+        // Abaikan jika sessionStorage dibatasi
+      }
+      setAdminUnlocked(true);
+    }
+
+    const key = normalizeAuthorKey(rawAuthorName);
+    const existing = rolesMap[key];
+    setCustomBadgeDraft(existing?.badge_label || '');
+    setCustomBadgeTone(existing?.badge_tone || 'cream');
+    setModTarget({
+      rawName: rawAuthorName,
+      cleanName: parsed.displayName,
+      normalizedKey: key
+    });
+  };
+
+  const saveModerationUpdate = async (
+    updates: {
+      badge_label?: string | null;
+      badge_tone?: BadgeTone;
+      muted_until?: string | null;
+    },
+    successMsg: string
+  ) => {
+    if (!modTarget) return;
+    const existing = rolesMap[modTarget.normalizedKey];
+    const nextRow: DiscussionUserRole = {
+      normalized_name: modTarget.normalizedKey,
+      display_name: modTarget.cleanName,
+      badge_label: updates.badge_label !== undefined ? updates.badge_label : (existing?.badge_label ?? null),
+      badge_tone: updates.badge_tone !== undefined ? updates.badge_tone : (existing?.badge_tone ?? 'cream'),
+      muted_until: updates.muted_until !== undefined ? updates.muted_until : (existing?.muted_until ?? null),
+      updated_at: new Date().toISOString()
+    };
+
+    if (!isSupabaseConfigured) {
+      const nextStore = { ...readLocalRolesStore(), [modTarget.normalizedKey]: nextRow };
+      writeLocalRolesStore(nextStore);
+      setRolesMap(nextStore);
+      onToast(successMsg);
+      return;
+    }
+
+    setSavingModeration(true);
+    const res = await upsertDiscussionRole({
+      display_name: modTarget.cleanName,
+      badge_label: nextRow.badge_label,
+      badge_tone: nextRow.badge_tone,
+      muted_until: nextRow.muted_until
+    });
+    setSavingModeration(false);
+
+    if (res.error || !res.role) {
+      onToast(res.error || 'Gagal menyimpan perubahan moderasi.');
+      return;
+    }
+
+    setRolesMap((prev) => ({ ...prev, [res.role!.normalized_name]: res.role! }));
+    onToast(successMsg);
+  };
 
   const renderRoomSidebarContent = () => (
     <div className="space-y-4">
@@ -677,6 +876,10 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
               messages.map((msg) => {
                 const isOwned = ownedDiscussionIds.includes(msg.id);
                 const parsedAuthor = parseAuthorBadge(msg.author_name);
+                const authorKey = normalizeAuthorKey(msg.author_name);
+                const authorRole = rolesMap[authorKey];
+                const authorMutedMs = getMuteRemainingMs(authorRole, nowTick);
+                const canModerateThisAuthor = isCreatorUser && !parsedAuthor.isCreator;
                 const replyAuthorClean = msg.reply_to_author
                   ? parseAuthorBadge(msg.reply_to_author).displayName
                   : '';
@@ -696,13 +899,38 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        <span className="text-xs font-bold text-[#23171A]">
-                          {parsedAuthor.displayName}
-                        </span>
-                        {parsedAuthor.isCreator && <CreatorBadge />}
+                        {canModerateThisAuthor ? (
+                          <button
+                            type="button"
+                            onClick={() => handleAuthorClick(msg.author_name)}
+                            title="Kelola lencana atau mute pengguna ini"
+                            className="text-xs font-bold text-[#23171A] hover:text-[#7A1C2A] underline decoration-dotted decoration-[#C2852A] underline-offset-2 text-left"
+                          >
+                            {parsedAuthor.displayName}
+                          </button>
+                        ) : (
+                          <span className="text-xs font-bold text-[#23171A]">
+                            {parsedAuthor.displayName}
+                          </span>
+                        )}
+                        {parsedAuthor.isCreator ? (
+                          <CreatorBadge />
+                        ) : (
+                          authorRole?.badge_label && (
+                            <RoleBadge
+                              label={authorRole.badge_label}
+                              tone={authorRole.badge_tone}
+                            />
+                          )
+                        )}
                         <span className="text-[10px] font-mono-num font-semibold px-1.5 py-0.5 rounded bg-[#F5EDE0] text-[#5C4449]">
                           {msg.class_id}
                         </span>
+                        {isCreatorUser && adminUnlocked && authorMutedMs > 0 && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#FDF3E3] text-[#9A5B13]">
+                            Dimute
+                          </span>
+                        )}
                         {isOwned && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F9EAEC] text-[#7A1C2A]">
                             Kamu
@@ -768,6 +996,19 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
 
           {/* Composer Area */}
           <div className="p-3 sm:p-4 border-t border-[#E8DCCB] bg-[#FFFDF9] space-y-2">
+            {myMuteRemainingMs > 0 && (
+              <div
+                role="status"
+                className="rounded-xl border border-[#E4B8BF] bg-[#F9EAEC] px-3 py-2.5 text-xs text-[#7A1C2A] flex items-center gap-2"
+              >
+                <VolumeX className="w-4 h-4 shrink-0" />
+                <span>
+                  Akunmu sedang dibisukan sementara oleh Creator. Bisa mengirim pesan lagi dalam{' '}
+                  <strong className="font-mono-num">{formatRemainingDuration(myMuteRemainingMs)}</strong>.
+                </span>
+              </div>
+            )}
+
             {replyingTo && (
               <div className="rounded-xl border border-[#E8DCCB] border-l-4 border-l-[#C2852A] bg-[#FBF6EE] px-3 py-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -795,7 +1036,7 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
                 rows={2}
                 value={messageDraft}
                 maxLength={MAX_MESSAGE_LENGTH}
-                disabled={sending}
+                disabled={sending || myMuteRemainingMs > 0}
                 onChange={(e) => setMessageDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
@@ -803,12 +1044,16 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
                     void handleSendMessage();
                   }
                 }}
-                placeholder={`Tulis pesan di ${activeRoom.label}... (Enter kirim, Shift+Enter baris baru)`}
-                className="flex-1 resize-none rounded-xl border border-[#DFD1C0] bg-[#FBF6EE]/60 px-3 py-2 text-xs sm:text-sm text-[#23171A] placeholder:text-[#9A8085] focus:outline-none focus:border-[#7A1C2A] focus:bg-white"
+                placeholder={
+                  myMuteRemainingMs > 0
+                    ? `Kamu sedang dalam timeout (${formatRemainingDuration(myMuteRemainingMs)})...`
+                    : `Tulis pesan di ${activeRoom.label}... (Enter kirim, Shift+Enter baris baru)`
+                }
+                className="flex-1 resize-none rounded-xl border border-[#DFD1C0] bg-[#FBF6EE]/60 px-3 py-2 text-xs sm:text-sm text-[#23171A] placeholder:text-[#9A8085] focus:outline-none focus:border-[#7A1C2A] focus:bg-white disabled:opacity-60"
               />
               <button
                 type="button"
-                disabled={sending || !messageDraft.trim()}
+                disabled={sending || !messageDraft.trim() || myMuteRemainingMs > 0}
                 onClick={() => void handleSendMessage()}
                 aria-label="Kirim pesan"
                 className="h-10 px-4 rounded-xl bg-[#7A1C2A] hover:bg-[#5E1420] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
@@ -827,6 +1072,205 @@ export const DiscussionView: React.FC<DiscussionViewProps> = ({
           </div>
         </section>
       </div>
+
+      {/* Creator Moderation Modal (Badges & Mute Timeout) */}
+      {modTarget && (() => {
+        const targetRole = rolesMap[modTarget.normalizedKey];
+        const targetMutedMs = getMuteRemainingMs(targetRole, nowTick);
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Kelola Lencana dan Timeout"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#23171A]/55 backdrop-blur-sm"
+            onClick={() => setModTarget(null)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] p-5 shadow-2xl space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-2 border-b border-[#E8DCCB] pb-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-mono-num font-semibold text-[#7A1C2A]">
+                    <Shield className="w-3.5 h-3.5 text-[#C2852A]" />
+                    <span>PANEL CREATOR</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-bold text-[#23171A] truncate">
+                      {modTarget.cleanName}
+                    </h3>
+                    {targetRole?.badge_label && (
+                      <RoleBadge
+                        label={targetRole.badge_label}
+                        tone={targetRole.badge_tone}
+                      />
+                    )}
+                  </div>
+                  {targetMutedMs > 0 && (
+                    <p className="text-[11px] font-semibold text-[#9A5B13]">
+                      Sedang dimute: sisa {formatRemainingDuration(targetMutedMs)}
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setModTarget(null)}
+                  aria-label="Tutup panel moderasi"
+                  className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-[#8A6D72] hover:text-[#23171A]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Section 1: Lencana Oval */}
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#23171A]">
+                  <Award className="w-3.5 h-3.5 text-[#C2852A]" />
+                  <span>Pasang Lencana Oval</span>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {PRESET_BADGES.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      disabled={savingModeration}
+                      onClick={() => {
+                        setCustomBadgeDraft(preset.label);
+                        setCustomBadgeTone(preset.tone);
+                        void saveModerationUpdate(
+                          { badge_label: preset.label, badge_tone: preset.tone },
+                          `Lencana "${preset.label}" dipasang ke ${modTarget.cleanName}.`
+                        );
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl border border-[#E8DCCB] bg-[#FBF6EE] hover:border-[#7A1C2A] transition-colors inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <RoleBadge label={preset.label} tone={preset.tone} />
+                    </button>
+                  ))}
+                </div>
+
+                <div className="rounded-xl border border-[#E8DCCB] bg-[#FBF6EE]/70 p-3 space-y-2">
+                  <label htmlFor="custom-badge-input" className="block text-[11px] font-semibold text-[#4A2E33]">
+                    Atau Tulis Lencana Custom
+                  </label>
+                  <input
+                    id="custom-badge-input"
+                    type="text"
+                    value={customBadgeDraft}
+                    maxLength={24}
+                    onChange={(e) => setCustomBadgeDraft(e.target.value)}
+                    placeholder="cth: Ketua MPK, Tutor Mat"
+                    className="w-full rounded-lg border border-[#D8C5AF] bg-white px-3 py-1.5 text-xs text-[#23171A] focus:outline-none focus:border-[#7A1C2A]"
+                  />
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-[#7A6469] mr-1">Warna:</span>
+                    {BADGE_TONE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.tone}
+                        type="button"
+                        onClick={() => setCustomBadgeTone(opt.tone)}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                          customBadgeTone === opt.tone
+                            ? 'border-[#7A1C2A] bg-[#F9EAEC] text-[#7A1C2A]'
+                            : 'border-[#E8DCCB] bg-white text-[#5C4449] hover:border-[#C2852A]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={savingModeration || !customBadgeDraft.trim()}
+                      onClick={() => {
+                        const cleanLabel = customBadgeDraft.trim().slice(0, 24);
+                        if (!cleanLabel) return;
+                        void saveModerationUpdate(
+                          { badge_label: cleanLabel, badge_tone: customBadgeTone },
+                          `Lencana "${cleanLabel}" dipasang ke ${modTarget.cleanName}.`
+                        );
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#7A1C2A] hover:bg-[#5E1420] disabled:opacity-45 text-white text-xs font-semibold"
+                    >
+                      Pasang Lencana
+                    </button>
+
+                    {targetRole?.badge_label && (
+                      <button
+                        type="button"
+                        disabled={savingModeration}
+                        onClick={() => {
+                          setCustomBadgeDraft('');
+                          void saveModerationUpdate(
+                            { badge_label: null },
+                            `Lencana ${modTarget.cleanName} dilepas.`
+                          );
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-[#E4B8BF] bg-white hover:bg-[#F9EAEC] text-[#7A1C2A] text-xs font-semibold"
+                      >
+                        Hapus Lencana
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 2: Timeout / Mute Spam */}
+              <div className="space-y-2 border-t border-[#E8DCCB] pt-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#23171A]">
+                  <VolumeX className="w-3.5 h-3.5 text-[#7A1C2A]" />
+                  <span>Timeout / Mute Spam</span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: '10 Menit', mins: 10 },
+                    { label: '30 Menit', mins: 30 },
+                    { label: '1 Jam', mins: 60 }
+                  ].map((dur) => (
+                    <button
+                      key={dur.mins}
+                      type="button"
+                      disabled={savingModeration}
+                      onClick={() => {
+                        const untilIso = new Date(Date.now() + dur.mins * 60 * 1000).toISOString();
+                        void saveModerationUpdate(
+                          { muted_until: untilIso },
+                          `${modTarget.cleanName} di-mute selama ${dur.label}.`
+                        );
+                      }}
+                      className="py-2 px-2 rounded-xl border border-[#E4B8BF] bg-[#F9EAEC]/70 hover:bg-[#7A1C2A] hover:text-white text-xs font-semibold text-[#7A1C2A] transition-colors disabled:opacity-50"
+                    >
+                      {dur.label}
+                    </button>
+                  ))}
+                </div>
+
+                {targetMutedMs > 0 && (
+                  <button
+                    type="button"
+                    disabled={savingModeration}
+                    onClick={() =>
+                      void saveModerationUpdate(
+                        { muted_until: null },
+                        `Mute untuk ${modTarget.cleanName} dibuka.`
+                      )
+                    }
+                    className="w-full py-2 rounded-xl border border-[#9AD0B0] bg-[#EBF8F0] hover:bg-[#1F5E3B] hover:text-white text-xs font-semibold text-[#144D2E] transition-colors disabled:opacity-50"
+                  >
+                    Buka Mute Sekarang
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

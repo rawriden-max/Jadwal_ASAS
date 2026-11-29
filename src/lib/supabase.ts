@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { ClassId, CommunityItem, DiscussionMessage, SubjectSlug } from '../types';
+import { BadgeTone, ClassId, CommunityItem, DiscussionMessage, DiscussionUserRole, SubjectSlug } from '../types';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -238,4 +238,88 @@ export async function deleteDiscussionMessageAdmin(
     return { ok: false, error: formatDiscussionError(error.message) };
   }
   return { ok: true };
+}
+
+export function normalizeAuthorKey(rawName: string): string {
+  return (rawName || '')
+    .replace(/\(\s*Creator\s*\)$/i, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+export function subscribeDiscussionRoles(onChange: () => void): () => void {
+  const client = getSupabaseClient();
+  if (!client) return () => {};
+
+  const channel = client
+    .channel('discussion_user_roles_live')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'discussion_user_roles' },
+      () => {
+        onChange();
+      }
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}
+
+export async function fetchDiscussionRoles(): Promise<{
+  roles: DiscussionUserRole[];
+  error?: string;
+}> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { roles: [] };
+  }
+  const { data, error } = await client.from('discussion_user_roles').select('*');
+  if (error) {
+    if (/does not exist|could not find the table/i.test(error.message)) {
+      return { roles: [] };
+    }
+    return { roles: [], error: formatSupabaseError(error.message) };
+  }
+  return { roles: (data as DiscussionUserRole[]) || [] };
+}
+
+export async function upsertDiscussionRole(payload: {
+  display_name: string;
+  badge_label?: string | null;
+  badge_tone?: BadgeTone;
+  muted_until?: string | null;
+}): Promise<{ role?: DiscussionUserRole; error?: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { error: 'Supabase belum dikonfigurasi pada environment.' };
+  }
+  const normalized_name = normalizeAuthorKey(payload.display_name);
+  const row = {
+    normalized_name,
+    display_name: payload.display_name.trim(),
+    badge_label: payload.badge_label ?? null,
+    badge_tone: payload.badge_tone || 'cream',
+    muted_until: payload.muted_until ?? null,
+    updated_at: new Date().toISOString()
+  };
+
+  const { data, error } = await client
+    .from('discussion_user_roles')
+    .upsert(row, { onConflict: 'normalized_name' })
+    .select()
+    .single();
+
+  if (error) {
+    if (/does not exist|could not find the table/i.test(error.message)) {
+      return {
+        error:
+          'Tabel discussion_user_roles belum dibuat di Supabase. Jalankan SQL terbaru di supabase_schema.sql.'
+      };
+    }
+    return { error: formatSupabaseError(error.message) };
+  }
+  return { role: data as DiscussionUserRole };
 }

@@ -205,3 +205,14 @@ export interface DiscussionMessage {
   reply_to_excerpt?: string | null;
   created_at: string;
 }
+
+export type BadgeTone = 'emerald' | 'gold' | 'maroon' | 'cream';
+
+export interface DiscussionUserRole {
+  normalized_name: string;
+  display_name: string;
+  badge_label?: string | null;
+  badge_tone?: BadgeTone;
+  muted_until?: string | null;
+  updated_at: string;
+}

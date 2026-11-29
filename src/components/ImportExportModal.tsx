@@ -52,6 +52,7 @@ interface ImportExportModalProps {
   ) => void;
   onSaveMaterialPack?: (pack: MaterialPack) => void;
   onCommunityChanged?: () => void;
+  onSuccessToast?: (message: string) => void;
   onReplaceProgress: (next: UserProgress) => void;
 }
 
@@ -101,6 +102,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   onImportToSubject,
   onSaveMaterialPack,
   onCommunityChanged,
+  onSuccessToast,
   onReplaceProgress
 }) => {
   const [tab, setTab] = useState<'import' | 'sync' | 'community'>('import');
@@ -431,10 +433,9 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
         });
       }
       if (inputMode === 'form') resetFormDrafts();
-      setStatusMsg({
-        type: 'ok',
-        text: `Berhasil disimpan ke ${targetSubjectName}: ${data.kisiKisi.length} kisi, ${data.chapters.length} bab, ${data.quizzes.length} soal.`
-      });
+      const okMsg = `Berhasil disimpan ke ${targetSubjectName} (${data.kisiKisi.length} kisi, ${data.chapters.length} bab, ${data.quizzes.length} soal).`;
+      onSuccessToast?.(okMsg);
+      onClose();
     } catch (err) {
       setStatusMsg({
         type: 'err',
@@ -502,12 +503,9 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
         return;
       }
       if (inputMode === 'form') resetFormDrafts();
-      setStatusMsg({
-        type: 'ok',
-        text: `Berhasil dipublikasikan ke Komunitas ${targetSubjectName}! Semua siswa kini bisa memilihnya.`
-      });
       onCommunityChanged?.();
-      void loadCommunity();
+      onSuccessToast?.(`Berhasil dikirim ke semua siswa (${targetSubjectName})!`);
+      onClose();
     } catch (err) {
       setPublishing(false);
       setStatusMsg({
@@ -737,11 +735,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                 setTab(t.id);
                 setStatusMsg(null);
               }}
-              className={`min-h-[40px] rounded-xl text-xs font-semibold border transition-colors ${
-                tab === t.id
+              className={`min-h-[40px] rounded-xl text-xs font-semibold border transition-colors ${tab === t.id
                   ? 'border-[#C97B86] bg-[#F9EAEC] text-[#7A1C2A]'
                   : 'border-[#E8DCCB] text-[#6A5257] hover:text-[#23171A]'
-              }`}
+                }`}
             >
               {t.label}
             </button>
@@ -752,11 +749,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
           {statusMsg && (
             <div
-              className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-                statusMsg.type === 'ok'
+              className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${statusMsg.type === 'ok'
                   ? 'border-[#C1DFCB] bg-[#EBF4EE] text-[#1F5E3B]'
                   : 'border-[#E4B8BF] bg-[#F9EAEC] text-[#7A1C2A]'
-              }`}
+                }`}
             >
               {statusMsg.text}
             </div>
@@ -773,11 +769,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                       setInputMode('form');
                       setStatusMsg(null);
                     }}
-                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                      inputMode === 'form'
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${inputMode === 'form'
                         ? 'bg-[#4A0E1A] text-[#FFFDF9]'
                         : 'text-[#6A5257] hover:text-[#23171A]'
-                    }`}
+                      }`}
                   >
                     <FormInput className="w-3.5 h-3.5" />
                     <span>Form Biasa (Mudah)</span>
@@ -788,11 +783,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                       setInputMode('json');
                       setStatusMsg(null);
                     }}
-                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                      inputMode === 'json'
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${inputMode === 'json'
                         ? 'bg-[#4A0E1A] text-[#FFFDF9]'
                         : 'text-[#6A5257] hover:text-[#23171A]'
-                    }`}
+                      }`}
                   >
                     <FileJson className="w-3.5 h-3.5" />
                     <span>Mode JSON (Lanjutan)</span>
@@ -920,7 +914,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                             : 'Upload Pintar (Sat-Set · 1 File Langsung Terpisah)'}
                         </div>
                         <div className="text-[11px] text-[#5C4449]">
-                          Upload 1 file PDF / Word / Slide / CSV, otomatis dipisah ke Kisi-Kisi, Materi & Soal
+                          Upload 1 file PDF / Word / Gambar (JPG/PNG) / CSV, otomatis dipisah ke Kisi-Kisi, Materi & Soal
                         </div>
                       </div>
                     </div>
@@ -930,7 +924,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                     <input
                       id="smart-file-upload"
                       type="file"
-                      accept=".pdf,.docx,.txt,.md,.csv,.tsv"
+                      accept=".pdf,.docx,.txt,.md,.csv,.tsv,.png,.jpg,.jpeg,.webp"
                       disabled={parsingSmartFile}
                       onChange={(e) => void handleSmartFileUpload(e)}
                       className="sr-only"
@@ -942,33 +936,30 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setFormSection('kisi')}
-                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${
-                        formSection === 'kisi'
+                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${formSection === 'kisi'
                           ? 'bg-[#FFFDF9] text-[#7A1C2A] shadow-sm border border-[#E8DCCB]/70'
                           : 'text-[#6A5257]'
-                      }`}
+                        }`}
                     >
                       Kisi-Kisi ({parsedFormKisi.length})
                     </button>
                     <button
                       type="button"
                       onClick={() => setFormSection('materi')}
-                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${
-                        formSection === 'materi'
+                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${formSection === 'materi'
                           ? 'bg-[#FFFDF9] text-[#7A1C2A] shadow-sm border border-[#E8DCCB]/70'
                           : 'text-[#6A5257]'
-                      }`}
+                        }`}
                     >
                       Materi ({draftChapterCount})
                     </button>
                     <button
                       type="button"
                       onClick={() => setFormSection('kuis')}
-                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${
-                        formSection === 'kuis'
+                      className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${formSection === 'kuis'
                           ? 'bg-[#FFFDF9] text-[#7A1C2A] shadow-sm border border-[#E8DCCB]/70'
                           : 'text-[#6A5257]'
-                      }`}
+                        }`}
                     >
                       Latihan Soal ({draftQuizCount})
                     </button>
@@ -992,7 +983,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                         <input
                           id="kisi-file-upload"
                           type="file"
-                          accept=".pdf,.docx,.txt,.md,.csv,.tsv"
+                          accept=".pdf,.docx,.txt,.md,.csv,.tsv,.png,.jpg,.jpeg,.webp"
                           disabled={parsingKisiFile}
                           onChange={(e) => void handleKisiFileUpload(e)}
                           className="sr-only"
@@ -1075,7 +1066,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                         <input
                           id="materi-file-upload"
                           type="file"
-                          accept=".pdf,.docx,.txt,.md,.csv,.tsv"
+                          accept=".pdf,.docx,.txt,.md,.csv,.tsv,.png,.jpg,.jpeg,.webp"
                           disabled={parsingMateriFile}
                           onChange={(e) => void handleMateriFileUpload(e)}
                           className="sr-only"
@@ -1168,7 +1159,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                         <input
                           id="soal-file-upload"
                           type="file"
-                          accept=".pdf,.docx,.txt,.md,.csv,.tsv"
+                          accept=".pdf,.docx,.txt,.md,.csv,.tsv,.png,.jpg,.jpeg,.webp"
                           disabled={parsingSoalFile}
                           onChange={(e) => void handleSoalFileUpload(e)}
                           className="sr-only"
@@ -1207,11 +1198,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                             setQType('mcq');
                             setQCorrectIdx(0);
                           }}
-                          className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold border ${
-                            qType === 'mcq'
+                          className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold border ${qType === 'mcq'
                               ? 'border-[#C97B86] bg-[#F9EAEC] text-[#7A1C2A]'
                               : 'border-[#E8DCCB] text-[#6A5257]'
-                          }`}
+                            }`}
                         >
                           Pilihan Ganda
                         </button>
@@ -1221,11 +1211,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                             setQType('tf');
                             setQCorrectIdx(0);
                           }}
-                          className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold border ${
-                            qType === 'tf'
+                          className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold border ${qType === 'tf'
                               ? 'border-[#C97B86] bg-[#F9EAEC] text-[#7A1C2A]'
                               : 'border-[#E8DCCB] text-[#6A5257]'
-                          }`}
+                            }`}
                         >
                           Benar / Salah
                         </button>

@@ -39,6 +39,26 @@ interface CalendarCell {
 
 const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
+function getTodayWibDateStr(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value || '2026';
+  const m = parts.find((p) => p.type === 'month')?.value || '11';
+  const d = parts.find((p) => p.type === 'day')?.value || '30';
+  return `${y}-${m}-${d}`;
+}
+
+function getActiveExamDateStr(todayWib: string): string {
+  if (SCHEDULE_DAYS.some((d) => d.date === todayWib)) return todayWib;
+  const upcoming = SCHEDULE_DAYS.find((d) => d.date > todayWib);
+  if (upcoming) return upcoming.date;
+  return SCHEDULE_DAYS[SCHEDULE_DAYS.length - 1]?.date || '2026-11-30';
+}
+
 function buildDec2026Grid(sessions: ScheduleSession[]): CalendarCell[] {
   const byDate = new Map<string, ScheduleSession[]>();
   sessions.forEach((s) => {
@@ -87,7 +107,10 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   communityItems = [],
   onOpenSubject
 }) => {
-  const [selectedDate, setSelectedDate] = useState<string>('2026-11-30');
+  const todayWib = useMemo(() => getTodayWibDateStr(), []);
+  const activeExamDate = useMemo(() => getActiveExamDateStr(todayWib), [todayWib]);
+
+  const [selectedDate, setSelectedDate] = useState<string>(() => activeExamDate);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [focusSubjectSlug, setFocusSubjectSlug] = useState<SubjectSlug | null>(null);
 
@@ -236,11 +259,10 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                 key={day.date}
                 type="button"
                 onClick={() => openQuickPeek(day.date)}
-                className={`snap-start shrink-0 min-h-[50px] px-4 py-2 rounded-2xl border text-left transition-all ${
-                  active
+                className={`snap-start shrink-0 min-h-[50px] px-4 py-2 rounded-2xl border text-left transition-all ${active
                     ? 'border-[#7A1C2A] bg-[#7A1C2A] text-[#FFFDF9] shadow-sm'
                     : 'border-[#E8DCCB] bg-[#FFFDF9] text-[#4A2E33]'
-                }`}
+                  }`}
               >
                 <div className="text-[11px] opacity-80">{day.dayName}</div>
                 <div className="font-mono-num text-xs font-bold">
@@ -279,6 +301,8 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
           {calendarCells.map((cell, idx) => {
             const hasExam = cell.sessions.length > 0;
             const isSelected = cell.dateStr === selectedDate;
+            const isTodayHighlight = cell.dateStr === activeExamDate;
+            const isPastExam = hasExam && cell.dateStr < todayWib;
             const outOfMonth = cell.isNov || cell.isJan;
 
             return (
@@ -296,27 +320,26 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                     openQuickPeek(cell.dateStr);
                   }
                 }}
-                className={`min-h-[96px] p-2.5 text-left border-b border-r border-[#E8DCCB]/75 flex flex-col gap-1.5 transition-colors ${
-                  (idx + 1) % 7 === 0 ? 'border-r-0' : ''
-                } ${
-                  isSelected
+                className={`min-h-[96px] p-2.5 text-left border-b border-r border-[#E8DCCB]/75 flex flex-col gap-1.5 transition-colors ${(idx + 1) % 7 === 0 ? 'border-r-0' : ''
+                  } ${isSelected
                     ? 'bg-[#F9EAEC]/60 ring-1 ring-inset ring-[#7A1C2A]/50'
-                    : hasExam
-                    ? 'cursor-pointer hover:bg-[#FBF6EE]'
-                    : 'opacity-55'
-                }`}
+                    : isPastExam
+                      ? 'cursor-pointer opacity-65 hover:opacity-100 hover:bg-[#FBF6EE]'
+                      : hasExam
+                        ? 'cursor-pointer hover:bg-[#FBF6EE]'
+                        : 'opacity-55'
+                  }`}
               >
                 <div className="flex items-center justify-between w-full">
                   <span
-                    className={`font-mono-num text-xs font-semibold ${
-                      cell.isNov
+                    className={`font-mono-num text-xs font-semibold ${isTodayHighlight
                         ? 'px-1.5 py-0.5 rounded-md bg-[#4A0E1A] text-[#F5D08A]'
                         : isSelected
-                        ? 'text-[#7A1C2A]'
-                        : outOfMonth
-                        ? 'text-[#A28D91]'
-                        : 'text-[#23171A]'
-                    }`}
+                          ? 'text-[#7A1C2A]'
+                          : outOfMonth
+                            ? 'text-[#A28D91]'
+                            : 'text-[#23171A]'
+                      }`}
                   >
                     {cell.isNov ? '30 Nov' : cell.isJan ? `${cell.dayNum} Jan` : cell.dayNum}
                   </span>
@@ -491,11 +514,10 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                   return (
                     <div
                       key={session.id}
-                      className={`rounded-2xl border p-4 space-y-3 ${
-                        isFocused
+                      className={`rounded-2xl border p-4 space-y-3 ${isFocused
                           ? 'border-[#C97B86] bg-[#F9EAEC]/55'
                           : 'border-[#E8DCCB] bg-[#FBF6EE]'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">

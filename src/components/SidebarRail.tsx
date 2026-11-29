@@ -24,7 +24,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
   return (
     <aside
       aria-label="Navigasi Utama Desktop"
-      className="hidden md:flex sticky top-[76px] self-start h-[calc(100vh-5.5rem)] flex-col justify-between w-52 lg:w-56 shrink-0 py-5 pl-3 pr-3 lg:pl-4 lg:pr-4 border-r border-[#E8DCCB]/80"
+      className="hidden md:flex sticky top-[76px] self-start h-[calc(100vh-6rem)] flex-col justify-between w-52 lg:w-56 shrink-0 pt-5 pb-7 pl-3 pr-3 lg:pl-4 lg:pr-4 border-r border-[#E8DCCB]/80"
     >
       <nav className="flex flex-col gap-1">
         {navItems.map((item) => {
@@ -68,7 +68,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
         </button>
 
         <div className="px-3.5">
-          <span className="font-script text-lg text-[#8A6D72] select-none block leading-none">
+          <span className="font-script text-base text-[#8A6D72] select-none block leading-tight">
             By Aydin Ilyas Danadyaksa
           </span>
         </div>

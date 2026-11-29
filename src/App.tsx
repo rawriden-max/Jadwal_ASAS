@@ -53,6 +53,17 @@ export const App: React.FC = () => {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importTargetSlug, setImportTargetSlug] = useState<SubjectSlug>('bahasa-indonesia');
   const [sharedPayload, setSharedPayload] = useState<SharedQuizPayload | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const id = window.setTimeout(() => setToastMsg(null), 4200);
+    return () => window.clearTimeout(id);
+  }, [toastMsg]);
 
   const refreshCommunity = useCallback(async () => {
     if (!isSupabaseConfigured) return;
@@ -401,8 +412,20 @@ export const App: React.FC = () => {
         onImportToSubject={handleImportToSubject}
         onSaveMaterialPack={handleSaveMaterialPack}
         onCommunityChanged={refreshCommunity}
+        onSuccessToast={showToast}
         onReplaceProgress={(next) => setProgress(next)}
       />
+
+      {toastMsg && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 right-4 z-50 max-w-sm rounded-2xl border border-[#C1DFCB] bg-[#EBF4EE] text-[#1F5E3B] shadow-xl px-4 py-3 text-xs font-semibold flex items-center gap-2"
+        >
+          <span>✓</span>
+          <span>{toastMsg}</span>
+        </div>
+      )}
 
       <SharedQuizModal
         payload={sharedPayload}

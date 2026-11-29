@@ -325,10 +325,67 @@ export async function renderPdfPagesToImages(
   return images;
 }
 
+const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp)$/i;
+
+export async function compressImageFileToDataUrl(file: File, maxWidth = 900): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Gagal memuat file gambar.'));
+      el.src = url;
+    });
+    const ratio = img.width > maxWidth ? maxWidth / img.width : 1;
+    const w = Math.max(1, Math.round(img.width * ratio));
+    const h = Math.max(1, Math.round(img.height * ratio));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL('image/jpeg', 0.72);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function ocrImageFile(file: File): Promise<string[]> {
+  try {
+    const { createWorker } = await import('tesseract.js');
+    let worker;
+    try {
+      worker = await createWorker('ind+eng');
+    } catch {
+      worker = await createWorker('eng');
+    }
+    try {
+      const res = await worker.recognize(file);
+      const raw = res?.data?.text || '';
+      return raw
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+    } finally {
+      await worker.terminate();
+    }
+  } catch {
+    return [];
+  }
+}
+
 export async function extractRawTextLines(
   file: File
 ): Promise<{ rawLines: string[]; sourceFormat: string; text: string }> {
   const lowerName = file.name.toLowerCase();
+
+  if (IMAGE_EXT_REGEX.test(lowerName)) {
+    const rawLines = await ocrImageFile(file);
+    return { rawLines, sourceFormat: 'Gambar OCR', text: rawLines.join('\n') };
+  }
 
   if (lowerName.endsWith('.docx')) {
     const xmlDoc = await readDocxXml(file);
@@ -439,7 +496,21 @@ export async function parseKisiFile(file: File): Promise<ParsedKisiFileResult> {
     return { lines, detectedCount: lines.length, sourceFormat: 'Teks (.txt/.md)' };
   }
 
-  throw new Error('Format file belum didukung. Gunakan file PDF, Word (.docx), .txt, atau .csv.');
+  if (IMAGE_EXT_REGEX.test(lowerName)) {
+    const raw = await ocrImageFile(file);
+    const lines = raw.length > 45 ? extractConciseTopics(raw, 30) : cleanRawLines(raw, 35);
+    if (lines.length === 0) {
+      const cleanTitle = cleanFileTitleFromName(file.name);
+      return {
+        lines: [`${cleanTitle} | Mempelajari catatan dari foto ${cleanTitle}`],
+        detectedCount: 1,
+        sourceFormat: 'Foto / Gambar'
+      };
+    }
+    return { lines, detectedCount: lines.length, sourceFormat: 'Foto / Gambar (OCR)' };
+  }
+
+  throw new Error('Format file belum didukung. Gunakan file PDF, Word (.docx), Gambar (.jpg/.png), .txt, atau .csv.');
 }
 
 export async function parseMateriFile(file: File): Promise<ParsedMateriFileResult> {
@@ -814,5 +885,61 @@ export async function parseSmartUploadFile(file: File): Promise<SmartUploadResul
     };
   }
 
-  throw new Error('Format file belum didukung. Gunakan file PDF, Word (.docx), .txt, atau .csv.');
+  if (IMAGE_EXT_REGEX.test(lowerName)) {
+    const [dataUrl, rawLines] = await Promise.all([
+      compressImageFileToDataUrl(file),
+      ocrImageFile(file)
+    ]);
+
+    const { questions, remainingLines } = extractQuestionsFromLines(rawLines, stamp);
+    const extractedKisi = extractConciseTopics(remainingLines, 30);
+    const kisiLines =
+      extractedKisi.length > 0
+        ? extractedKisi
+        : [`${cleanTitle} | Mempelajari catatan & soal dari gambar ${cleanTitle}`];
+
+    const proseChapters = buildChaptersFromProse(remainingLines, cleanTitle, stamp);
+    const chapters: Chapter[] =
+      proseChapters.length > 0
+        ? proseChapters.map((ch, idx) =>
+            idx === 0 && dataUrl
+              ? {
+                  ...ch,
+                  blocks: ch.blocks.map((b, bIdx) =>
+                    bIdx === 0 ? { ...b, images: [dataUrl] } : b
+                  )
+                }
+              : ch
+          )
+        : dataUrl
+        ? [
+            {
+              id: `smart-img-${stamp}`,
+              code: 'FOTO-01',
+              title: cleanTitle,
+              summary: 'Lampiran gambar materi / catatan siswa.',
+              blocks: [
+                {
+                  type: 'concept',
+                  title: 'Gambar Lampiran',
+                  content: 'Klik gambar di bawah untuk memperbesar.',
+                  images: [dataUrl]
+                }
+              ]
+            }
+          ]
+        : [];
+
+    return {
+      title: cleanTitle,
+      kisiLines,
+      chapters,
+      questions,
+      sourceFormat: 'Gambar (OCR + Lampiran)',
+      isImageBasedPdf: false,
+      summaryNote: `Gambar diproses: ${kisiLines.length} indikator/kisi, ${chapters.length} bab materi (+ foto asli), dan ${questions.length} latihan soal.`
+    };
+  }
+
+  throw new Error('Format file belum didukung. Gunakan file PDF, Word (.docx), Gambar (.jpg/.png), .txt, atau .csv.');
 }

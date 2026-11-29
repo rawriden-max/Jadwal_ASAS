@@ -267,11 +267,10 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
               type="button"
               onClick={() => onTogglePin(subject.slug)}
               aria-pressed={pinned}
-              className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                pinned
-                  ? 'border-[#C97B86] bg-[#F9EAEC] text-[#7A1C2A]'
-                  : 'border-[#E8DCCB] bg-[#FBF6EE] text-[#5C4449]'
-              }`}
+              className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${pinned
+                ? 'border-[#C97B86] bg-[#F9EAEC] text-[#7A1C2A]'
+                : 'border-[#E8DCCB] bg-[#FBF6EE] text-[#5C4449]'
+                }`}
             >
               <Pin className="w-3.5 h-3.5" fill={pinned ? 'currentColor' : 'none'} />
               <span className="hidden sm:inline">{pinned ? 'Dipin' : 'Pin Fokus'}</span>
@@ -281,23 +280,13 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
               type="button"
               onClick={() => onToggleBookmark(subject.slug)}
               aria-pressed={bookmarked}
-              className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                bookmarked
-                  ? 'border-[#C97B86] bg-[#F9EAEC] text-[#7A1C2A]'
-                  : 'border-[#E8DCCB] bg-[#FBF6EE] text-[#5C4449]'
-              }`}
+              className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${bookmarked
+                ? 'border-[#C97B86] bg-[#F9EAEC] text-[#7A1C2A]'
+                : 'border-[#E8DCCB] bg-[#FBF6EE] text-[#5C4449]'
+                }`}
             >
               <Bookmark className="w-3.5 h-3.5" fill={bookmarked ? 'currentColor' : 'none'} />
               <span className="hidden sm:inline">{bookmarked ? 'Disimpan' : 'Bookmark'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenImportModal(subject.slug)}
-              className="min-h-[40px] px-3 rounded-xl border border-[#E8DCCB] bg-[#FBF6EE] hover:border-[#7A1C2A] text-xs font-semibold text-[#4A2E33] inline-flex items-center gap-1.5"
-            >
-              <FilePlus2 className="w-3.5 h-3.5 text-[#7A1C2A]" />
-              <span>Bagikan / Impor</span>
             </button>
           </div>
         </div>
@@ -454,11 +443,10 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                   role="button"
                   tabIndex={0}
                   aria-pressed={isSelected}
-                  className={`group cursor-pointer rounded-xl border p-3 text-left transition-all flex flex-col justify-between gap-2 ${
-                    isSelected
-                      ? 'border-[#7A1C2A] bg-[#F9EAEC]/70 ring-1 ring-[#7A1C2A]/20'
-                      : 'border-[#E8DCCB] bg-[#FBF6EE]/75 hover:border-[#C2852A] hover:bg-[#FFFDF9]'
-                  }`}
+                  className={`group cursor-pointer rounded-xl border p-3 text-left transition-all flex flex-col justify-between gap-2 ${isSelected
+                    ? 'border-[#7A1C2A] bg-[#F9EAEC]/70 ring-1 ring-[#7A1C2A]/20'
+                    : 'border-[#E8DCCB] bg-[#FBF6EE]/75 hover:border-[#C2852A] hover:bg-[#FFFDF9]'
+                    }`}
                 >
                   <div className="space-y-1">
                     <div className="flex items-start justify-between gap-2">
@@ -468,10 +456,9 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                       </span>
                       <div className="flex items-center gap-1 shrink-0">
                         <span
-                          className={`text-[10px] font-mono-num font-semibold px-1.5 py-0.5 rounded ${
-                            pack.origin === 'community'
-                              ? 'bg-[#FDF3E3] text-[#9A5B13]'
-                              : pack.origin === 'builtin'
+                          className={`text-[10px] font-mono-num font-semibold px-1.5 py-0.5 rounded ${pack.origin === 'community'
+                            ? 'bg-[#FDF3E3] text-[#9A5B13]'
+                            : pack.origin === 'builtin'
                               ? 'bg-[#F5EDE0] text-[#5C4449]'
                               : 'bg-[#F9EAEC] text-[#7A1C2A]'
                             }`}
@@ -529,11 +516,10 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                 type="button"
                 onClick={() => onSelectPack?.(subject.slug, 'all')}
                 aria-pressed={activePackId === 'all'}
-                className={`rounded-xl border p-3 text-left transition-all flex flex-col justify-between gap-2 ${
-                  activePackId === 'all'
-                    ? 'border-[#7A1C2A] bg-[#F9EAEC]/70 ring-1 ring-[#7A1C2A]/20'
-                    : 'border-dashed border-[#D6C4AF] bg-[#FFFDF9] hover:border-[#7A1C2A]'
-                }`}
+                className={`rounded-xl border p-3 text-left transition-all flex flex-col justify-between gap-2 ${activePackId === 'all'
+                  ? 'border-[#7A1C2A] bg-[#F9EAEC]/70 ring-1 ring-[#7A1C2A]/20'
+                  : 'border-dashed border-[#D6C4AF] bg-[#FFFDF9] hover:border-[#7A1C2A]'
+                  }`}
               >
                 <div className="flex items-center gap-1.5 text-xs font-bold text-[#23171A]">
                   <Layers className="w-3.5 h-3.5 text-[#7A1C2A]" />
@@ -569,9 +555,8 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
               role="tab"
               aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
-              className={`relative min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
-                active ? 'text-[#FFFDF9]' : 'text-[#6A5257] hover:text-[#23171A]'
-              }`}
+              className={`relative min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold transition-colors ${active ? 'text-[#FFFDF9]' : 'text-[#6A5257] hover:text-[#23171A]'
+                }`}
             >
               {active && (
                 <motion.span
@@ -604,11 +589,10 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                   type="button"
                   onClick={() => onToggleKisi(item.id)}
                   aria-pressed={checked}
-                  className={`w-full text-left rounded-2xl border p-4 flex items-start gap-3 transition-colors min-h-[56px] ${
-                    checked
-                      ? 'border-[#C97B86] bg-[#F9EAEC]/70'
-                      : 'border-[#E8DCCB] bg-[#FFFDF9] hover:border-[#C2852A]'
-                  }`}
+                  className={`w-full text-left rounded-2xl border p-4 flex items-start gap-3 transition-colors min-h-[56px] ${checked
+                    ? 'border-[#C97B86] bg-[#F9EAEC]/70'
+                    : 'border-[#E8DCCB] bg-[#FFFDF9] hover:border-[#C2852A]'
+                    }`}
                 >
                   {checked ? (
                     <CheckSquare className="w-5 h-5 text-[#7A1C2A] shrink-0 mt-0.5" />
@@ -621,9 +605,8 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                         {item.code}
                       </span>
                       <span
-                        className={`text-sm font-semibold ${
-                          checked ? 'line-through text-[#8A6D72]' : 'text-[#23171A]'
-                        }`}
+                        className={`text-sm font-semibold ${checked ? 'line-through text-[#8A6D72]' : 'text-[#23171A]'
+                          }`}
                       >
                         {item.topic}
                       </span>
@@ -670,10 +653,9 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                   {ch.blocks.map((block, bIdx) => (
                     <div
                       key={bIdx}
-                      className={`rounded-2xl p-4 sm:p-5 space-y-3 ${
-                        block.type === 'formula'
-                          ? 'border border-[#E4B8BF] bg-[#F9EAEC]/50'
-                          : block.type === 'example'
+                      className={`rounded-2xl p-4 sm:p-5 space-y-3 ${block.type === 'formula'
+                        ? 'border border-[#E4B8BF] bg-[#F9EAEC]/50'
+                        : block.type === 'example'
                           ? 'border border-[#EBD2A7] bg-[#FDF3E3]/60'
                           : 'bg-[#FBF6EE] border border-[#E8DCCB]/70'
                         }`}
@@ -894,9 +876,8 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                           SOAL #{idx + 1} · {q.type === 'tf' ? 'BENAR/SALAH' : 'PILIHAN GANDA'}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 font-mono-num text-xs font-semibold ${
-                            isCorrect ? 'text-[#1F5E3B]' : 'text-[#7A1C2A]'
-                          }`}
+                          className={`inline-flex items-center gap-1 font-mono-num text-xs font-semibold ${isCorrect ? 'text-[#1F5E3B]' : 'text-[#7A1C2A]'
+                            }`}
                         >
                           {isCorrect ? (
                             <CheckCircle2 className="w-4 h-4" />
@@ -1100,10 +1081,9 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                         key={idx}
                         type="button"
                         onClick={() => setCurrentIdx(idx)}
-                        className={`h-9 rounded-lg font-mono-num text-xs font-bold border transition-colors ${
-                          active
-                            ? 'border-[#7A1C2A] bg-[#F9EAEC] text-[#7A1C2A]'
-                            : answered
+                        className={`h-9 rounded-lg font-mono-num text-xs font-bold border transition-colors ${active
+                          ? 'border-[#7A1C2A] bg-[#F9EAEC] text-[#7A1C2A]'
+                          : answered
                             ? 'border-[#7A1C2A] bg-[#7A1C2A] text-[#FFFDF9]'
                             : 'border-[#E8DCCB] bg-[#FBF6EE] text-[#5C4449]'
                           }`}
@@ -1140,10 +1120,9 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                             setCurrentIdx(idx);
                             setMobileNumDrawerOpen(false);
                           }}
-                          className={`min-h-[38px] rounded-lg font-mono-num text-xs font-bold border ${
-                            active
-                              ? 'border-[#7A1C2A] bg-[#F9EAEC] text-[#7A1C2A]'
-                              : answered
+                          className={`min-h-[38px] rounded-lg font-mono-num text-xs font-bold border ${active
+                            ? 'border-[#7A1C2A] bg-[#F9EAEC] text-[#7A1C2A]'
+                            : answered
                               ? 'border-[#7A1C2A] bg-[#7A1C2A] text-[#FFFDF9]'
                               : 'border-[#E8DCCB] text-[#5C4449]'
                             }`}

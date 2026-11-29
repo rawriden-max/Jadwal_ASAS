@@ -24,7 +24,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
   return (
     <aside
       aria-label="Navigasi Utama Desktop"
-      className="hidden md:flex flex-col justify-between w-52 lg:w-56 shrink-0 py-5 px-3"
+      className="hidden md:flex flex-col justify-between w-52 lg:w-56 shrink-0 py-5 pl-3 pr-3 lg:pl-4 lg:pr-4 border-r border-slate-200/60"
     >
       <nav className="flex flex-col gap-1">
         {navItems.map((item) => {

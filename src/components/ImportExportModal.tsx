@@ -121,6 +121,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   const [chapterTitle, setChapterTitle] = useState('');
   const [chapterSummary, setChapterSummary] = useState('');
   const [chapterPointsText, setChapterPointsText] = useState('');
+  const [parsingMateriFile, setParsingMateriFile] = useState(false);
 
   // Form Biasa states: Latihan Soal
   const [draftQuizzes, setDraftQuizzes] = useState<QuizQuestion[]>([]);
@@ -129,6 +130,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   const [qOptions, setQOptions] = useState<string[]>(['', '', '', '']);
   const [qCorrectIdx, setQCorrectIdx] = useState<number>(0);
   const [qExplanation, setQExplanation] = useState('');
+  const [parsingSoalFile, setParsingSoalFile] = useState(false);
 
   // Mode JSON states
   const [jsonText, setJsonText] = useState('');
@@ -517,6 +519,73 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
       });
     } finally {
       setParsingKisiFile(false);
+    }
+  };
+
+  const handleMateriFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setParsingMateriFile(true);
+    setStatusMsg(null);
+    try {
+      const { parseMateriFile } = await import('../lib/kisiFileParser');
+      const res = await parseMateriFile(file);
+      if (res.points.length === 0) {
+        setStatusMsg({
+          type: 'err',
+          text: `Tidak ditemukan poin materi pada file "${file.name}".`
+        });
+      } else {
+        if (!chapterTitle.trim()) setChapterTitle(res.title);
+        if (!chapterSummary.trim()) setChapterSummary(res.summary);
+        const joined = res.points.join('\n');
+        setChapterPointsText((prev) => (prev.trim() ? `${prev.trim()}\n${joined}` : joined));
+        if (!packTitle.trim()) setPackTitle(res.title);
+        setStatusMsg({
+          type: 'ok',
+          text: `Berhasil membaca ${res.points.length} poin materi dari ${res.sourceFormat} (${file.name}).`
+        });
+      }
+    } catch (err) {
+      setStatusMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal membaca file materi.'
+      });
+    } finally {
+      setParsingMateriFile(false);
+    }
+  };
+
+  const handleSoalFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setParsingSoalFile(true);
+    setStatusMsg(null);
+    try {
+      const { parseSoalFile } = await import('../lib/kisiFileParser');
+      const res = await parseSoalFile(file);
+      if (res.questions.length === 0) {
+        setStatusMsg({
+          type: 'err',
+          text: `Belum ada soal yang terdeteksi dari "${file.name}". Pastikan format soal memakai opsi A./B./C./D. dan baris "Kunci: A" (atau kolom CSV).`
+        });
+      } else {
+        setDraftQuizzes((prev) => [...prev, ...res.questions]);
+        if (!packTitle.trim()) setPackTitle(file.name.replace(/\.[^.]+$/, ''));
+        setStatusMsg({
+          type: 'ok',
+          text: `Berhasil mengekstrak ${res.questions.length} soal dari ${res.sourceFormat} (${file.name}).`
+        });
+      }
+    } catch (err) {
+      setStatusMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal membaca file soal.'
+      });
+    } finally {
+      setParsingSoalFile(false);
     }
   };
 
@@ -920,6 +989,35 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                   {/* Form Subtab 2: Materi */}
                   {formSection === 'materi' && (
                     <div className="space-y-3">
+                      <label className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/60 hover:bg-indigo-50 px-3.5 py-2.5 cursor-pointer transition-colors">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-white border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0">
+                            <FileUp className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-semibold text-indigo-900">
+                              {parsingMateriFile
+                                ? 'Membaca file materi...'
+                                : 'Upload File Materi (PDF, Word .docx, .txt, .md)'}
+                            </div>
+                            <div className="text-[11px] text-indigo-700/80">
+                              Otomatis mengisi judul bab & poin-poin ringkasan
+                            </div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 self-start sm:self-center px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold">
+                          {parsingMateriFile ? 'Memproses...' : 'Pilih File'}
+                        </span>
+                        <input
+                          id="materi-file-upload"
+                          type="file"
+                          accept=".pdf,.docx,.txt,.md,.csv,.tsv"
+                          disabled={parsingMateriFile}
+                          onChange={(e) => void handleMateriFileUpload(e)}
+                          className="sr-only"
+                        />
+                      </label>
+
                       {draftChapters.length > 0 && (
                         <div className="space-y-1.5">
                           {draftChapters.map((ch, idx) => (
@@ -984,6 +1082,35 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                   {/* Form Subtab 3: Latihan Soal */}
                   {formSection === 'kuis' && (
                     <div className="space-y-3">
+                      <label className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/60 hover:bg-indigo-50 px-3.5 py-2.5 cursor-pointer transition-colors">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-white border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0">
+                            <FileUp className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-semibold text-indigo-900">
+                              {parsingSoalFile
+                                ? 'Mengekstrak soal dari file...'
+                                : 'Upload File Latihan Soal (PDF, Word .docx, .txt, .csv)'}
+                            </div>
+                            <div className="text-[11px] text-indigo-700/80">
+                              Format: Soal + opsi A./B./C./D. + baris Kunci: A (atau tabel CSV)
+                            </div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 self-start sm:self-center px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold">
+                          {parsingSoalFile ? 'Memproses...' : 'Pilih File'}
+                        </span>
+                        <input
+                          id="soal-file-upload"
+                          type="file"
+                          accept=".pdf,.docx,.txt,.md,.csv,.tsv"
+                          disabled={parsingSoalFile}
+                          onChange={(e) => void handleSoalFileUpload(e)}
+                          className="sr-only"
+                        />
+                      </label>
+
                       {draftQuizzes.length > 0 && (
                         <div className="space-y-1.5 max-h-28 overflow-y-auto">
                           {draftQuizzes.map((q, idx) => (

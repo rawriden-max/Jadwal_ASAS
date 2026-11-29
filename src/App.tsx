@@ -307,7 +307,7 @@ export const App: React.FC = () => {
         onOpenSubject={(slug) => handleOpenSubject(slug, 'kisi')}
       />
 
-      <div className="flex-1 flex mx-auto w-full max-w-7xl">
+      <div className="flex-1 flex w-full">
         <SidebarRail
           activeTab={activeTab}
           onSelectTab={(tab) => {
@@ -320,7 +320,7 @@ export const App: React.FC = () => {
           }}
         />
 
-        <main className="flex-1 min-w-0 px-3 sm:px-6 py-5 pb-24 md:pb-10">
+        <main className="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 py-5 pb-24 md:pb-10">
           <motion.div
             key={activeSubject ? `subj-${activeSubject.slug}` : activeTab}
             initial={{ opacity: 0, y: 6 }}

@@ -5,11 +5,11 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['"Playfair Display"', 'Georgia', 'serif'],
-        fantasy: ['"Cinzel"', 'Georgia', 'serif'],
-        novel: ['"Lora"', 'Georgia', 'serif'],
+        display: ['"Inter"', '"Helvetica Neue"', 'Arial', 'system-ui', 'sans-serif'],
+        fantasy: ['"Inter"', '"Helvetica Neue"', 'Arial', 'system-ui', 'sans-serif'],
+        novel: ['"Inter"', '"Helvetica Neue"', 'Arial', 'system-ui', 'sans-serif'],
         script: ['"Great Vibes"', 'cursive'],
-        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+        sans: ['"Inter"', '"Helvetica Neue"', 'Arial', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
       },
       colors: {

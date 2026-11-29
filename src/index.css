@@ -6,24 +6,24 @@
 
 @layer base {
   html {
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: 'Inter', 'Helvetica Neue', Arial, system-ui, sans-serif;
     scroll-behavior: smooth;
     background-color: #FBF6EE;
     color: #23171A;
   }
 
   h1, h2, h3, h4, .font-display {
-    font-family: 'Playfair Display', Georgia, serif;
-    letter-spacing: -0.015em;
+    font-family: 'Inter', 'Helvetica Neue', Arial, system-ui, sans-serif;
+    letter-spacing: -0.02em;
   }
 
   .font-fantasy {
-    font-family: 'Cinzel', Georgia, serif;
-    letter-spacing: 0.03em;
+    font-family: 'Inter', 'Helvetica Neue', Arial, system-ui, sans-serif;
+    letter-spacing: 0.04em;
   }
 
   .font-novel {
-    font-family: 'Lora', Georgia, serif;
+    font-family: 'Inter', 'Helvetica Neue', Arial, system-ui, sans-serif;
   }
 
   .font-script {

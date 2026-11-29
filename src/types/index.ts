@@ -80,6 +80,7 @@ export interface ChapterBlock {
   formula?: string;
   points?: string[];
   answer?: string;
+  images?: string[];
 }
 
 export interface Chapter {

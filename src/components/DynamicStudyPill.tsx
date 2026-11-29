@@ -65,7 +65,6 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
     () => nearest.session?.subjectSlug || classSubjects[0]?.slug || 'bahasa-indonesia'
   );
 
-  // Sync focusSubjectSlug if class changes and previous subject isn't in new class
   useEffect(() => {
     if (!classSubjects.some((s) => s.slug === focusSubjectSlug)) {
       setFocusSubjectSlug(
@@ -74,7 +73,6 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
     }
   }, [classSubjects, focusSubjectSlug, nearest.session?.subjectSlug]);
 
-  // If user opens a subject detail view and hasn't manually changed pill focus away, track it smoothly
   useEffect(() => {
     if (activeSubjectSlug && classSubjects.some((s) => s.slug === activeSubjectSlug)) {
       setFocusSubjectSlug(activeSubjectSlug);
@@ -153,7 +151,7 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
         className={`w-full transition-all ${
           expanded ? 'max-w-3xl' : 'max-w-xl'
-        } rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md shadow-[0_4px_20px_rgba(15,23,42,0.06)] overflow-hidden`}
+        } rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9]/95 backdrop-blur-md shadow-[0_4px_20px_rgba(74,14,26,0.07)] overflow-hidden`}
       >
         {/* Compact Header Strip */}
         <div className="flex items-center justify-between gap-2 px-3 py-1.5 min-h-[44px]">
@@ -164,20 +162,20 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
             aria-label="Dynamic Study Pill"
             className="flex-1 min-w-0 flex items-center gap-2 text-left py-1"
           >
-            <span className="w-6 h-6 rounded-full bg-indigo-50 text-indigo-600 inline-flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-full bg-[#F9EAEC] text-[#7A1C2A] inline-flex items-center justify-center shrink-0">
               <Zap className="w-3.5 h-3.5" />
             </span>
-            <span className="text-xs font-medium text-slate-700 truncate">
-              <span className="text-slate-400">Fokus: </span>
-              <strong className="font-semibold text-slate-900">
+            <span className="text-xs font-medium text-[#4A2E33] truncate">
+              <span className="text-[#8A6D72]">Fokus: </span>
+              <strong className="font-semibold text-[#23171A]">
                 {focusSubject.shortName}
               </strong>
-              <span className="font-mono-num text-slate-500">
+              <span className="font-mono-num text-[#7A6469]">
                 {focusSession ? ` · ${focusSession.startTime}` : ''} · {focusReadiness.percent}%
               </span>
             </span>
             <ChevronDown
-              className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-200 ${
+              className={`w-3.5 h-3.5 text-[#8A6D72] shrink-0 transition-transform duration-200 ${
                 expanded ? 'rotate-180' : ''
               }`}
             />
@@ -185,7 +183,7 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
 
           {/* Mini Pomodoro Quick Control */}
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="font-mono-num text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+            <span className="font-mono-num text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F5EDE0] text-[#4A0E1A]">
               {mins}:{secs}
             </span>
             <button
@@ -197,8 +195,8 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
               aria-label={running ? 'Jeda Timer Fokus' : 'Mulai Timer Fokus'}
               className={`h-8 w-8 rounded-full inline-flex items-center justify-center transition-colors ${
                 running
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600'
+                  ? 'bg-[#7A1C2A] text-white'
+                  : 'bg-[#F5EDE0] text-[#4A0E1A] hover:bg-[#F9EAEC] hover:text-[#7A1C2A]'
               }`}
             >
               {running ? (
@@ -218,29 +216,29 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.18 }}
-              className="border-t border-slate-100 px-3.5 py-3"
+              className="border-t border-[#E8DCCB]/80 px-3.5 py-3"
             >
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {/* 1. Kisi-Kisi Total */}
-                <div className="rounded-xl bg-[#F7F8FA] p-3 flex flex-col justify-between gap-2.5">
+                <div className="rounded-xl bg-[#FBF6EE] border border-[#E8DCCB]/70 p-3 flex flex-col justify-between gap-2.5">
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span className="font-semibold text-slate-700">
+                    <div className="flex items-center justify-between text-[11px] text-[#7A6469]">
+                      <span className="font-semibold text-[#23171A]">
                         Kisi-Kisi Total ({selectedClass})
                       </span>
-                      <span className="font-mono-num font-bold text-indigo-600">
+                      <span className="font-mono-num font-bold text-[#7A1C2A]">
                         {overall.percent}%
                       </span>
                     </div>
-                    <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                    <div className="w-full h-1.5 rounded-full bg-[#E8DCCB] overflow-hidden">
                       <div
-                        className="h-full bg-indigo-600 transition-all duration-300"
+                        className="h-full bg-[#7A1C2A] transition-all duration-300"
                         style={{ width: `${overall.percent}%` }}
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] font-mono-num text-slate-500 pt-1">
+                  <div className="flex items-center justify-between text-[11px] font-mono-num text-[#7A6469] pt-1">
                     <span>
                       {overall.checkedKisiTotal}/{overall.totalKisi} kisi
                     </span>
@@ -254,17 +252,17 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
                 </div>
 
                 {/* 2. Kisi-Kisi Mapel (Switchable) */}
-                <div className="rounded-xl bg-[#F7F8FA] p-3 flex flex-col justify-between gap-2">
+                <div className="rounded-xl bg-[#FBF6EE] border border-[#E8DCCB]/70 p-3 flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 shrink-0">
-                      <BookOpen className="w-3.5 h-3.5 text-indigo-600" />
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#23171A] shrink-0">
+                      <BookOpen className="w-3.5 h-3.5 text-[#7A1C2A]" />
                       <span>Kisi Mapel</span>
                     </span>
                     <select
                       value={focusSubject.slug}
                       onChange={(e) => setFocusSubjectSlug(e.target.value as SubjectSlug)}
                       aria-label="Pilih Mapel Fokus"
-                      className="min-w-0 flex-1 max-w-[155px] h-7 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-800 cursor-pointer"
+                      className="min-w-0 flex-1 max-w-[155px] h-7 rounded-lg border border-[#E8DCCB] bg-[#FFFDF9] px-2 text-[11px] font-medium text-[#23171A] cursor-pointer"
                     >
                       {classSubjects.map((s) => (
                         <option key={s.slug} value={s.slug}>
@@ -276,16 +274,16 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-[11px] font-mono-num">
-                      <span className="text-slate-500">
+                      <span className="text-[#7A6469]">
                         {focusReadiness.totalKisi > 0
                           ? `${focusReadiness.checkedCount}/${focusReadiness.totalKisi} kisi`
                           : 'Belum ada kisi-kisi'}
                       </span>
-                      <span className="font-bold text-indigo-600">{focusReadiness.percent}%</span>
+                      <span className="font-bold text-[#7A1C2A]">{focusReadiness.percent}%</span>
                     </div>
-                    <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                    <div className="w-full h-1.5 rounded-full bg-[#E8DCCB] overflow-hidden">
                       <div
-                        className="h-full bg-indigo-600 transition-all duration-300"
+                        className="h-full bg-[#7A1C2A] transition-all duration-300"
                         style={{ width: `${focusReadiness.percent}%` }}
                       />
                     </div>
@@ -297,7 +295,7 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
                       onOpenSubject(focusSubject.slug);
                       setExpanded(false);
                     }}
-                    className="w-full min-h-[32px] px-2.5 rounded-lg bg-slate-900 hover:bg-indigo-600 text-white text-[11px] font-semibold inline-flex items-center justify-between transition-colors"
+                    className="w-full min-h-[32px] px-2.5 rounded-lg bg-[#4A0E1A] hover:bg-[#7A1C2A] text-[#FFFDF9] text-[11px] font-semibold inline-flex items-center justify-between transition-colors"
                   >
                     <span className="truncate">Buka {focusSubject.shortName}</span>
                     <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -305,13 +303,13 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
                 </div>
 
                 {/* 3. Focus Timer (Customizable) */}
-                <div className="rounded-xl bg-[#F7F8FA] p-3 flex flex-col justify-between gap-2">
+                <div className="rounded-xl bg-[#FBF6EE] border border-[#E8DCCB]/70 p-3 flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#23171A]">
                       {pomoMode === 'focus' ? (
-                        <Timer className="w-3.5 h-3.5 text-indigo-600" />
+                        <Timer className="w-3.5 h-3.5 text-[#7A1C2A]" />
                       ) : (
-                        <Coffee className="w-3.5 h-3.5 text-amber-500" />
+                        <Coffee className="w-3.5 h-3.5 text-[#C2852A]" />
                       )}
                       <span>{pomoMode === 'focus' ? 'Focus Timer' : 'Istirahat'}</span>
                     </span>
@@ -321,13 +319,12 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
                         pomoMode === 'focus' ? applyFocusMinutes(focusMinutes) : switchToBreak()
                       }
                       aria-label="Reset timer fokus"
-                      className="p-1 rounded-md text-slate-400 hover:text-slate-700"
+                      className="p-1 rounded-md text-[#8A6D72] hover:text-[#4A0E1A]"
                     >
                       <RotateCcw className="w-3 h-3" />
                     </button>
                   </div>
 
-                  {/* Presets: 15m, 25m, 45m, Break 5m */}
                   <div className="flex items-center gap-1 flex-wrap">
                     {[15, 25, 45].map((m) => (
                       <button
@@ -336,8 +333,8 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
                         onClick={() => applyFocusMinutes(m)}
                         className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors ${
                           pomoMode === 'focus' && focusMinutes === m
-                            ? 'bg-indigo-600 text-white'
-                            : 'bg-white border border-slate-200 text-slate-600 hover:border-indigo-300'
+                            ? 'bg-[#7A1C2A] text-white'
+                            : 'bg-[#FFFDF9] border border-[#E8DCCB] text-[#5C4449] hover:border-[#C2852A]'
                         }`}
                       >
                         {m}m
@@ -348,22 +345,21 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
                       onClick={switchToBreak}
                       className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors ${
                         pomoMode === 'break'
-                          ? 'bg-amber-500 text-white'
-                          : 'bg-white border border-slate-200 text-slate-600 hover:border-amber-300'
+                          ? 'bg-[#C2852A] text-white'
+                          : 'bg-[#FFFDF9] border border-[#E8DCCB] text-[#5C4449] hover:border-[#C2852A]'
                       }`}
                     >
                       5m
                     </button>
                   </div>
 
-                  {/* Custom Minute Stepper + Input + Start/Pause */}
                   <div className="flex items-center justify-between gap-1.5">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => applyFocusMinutes(focusMinutes - 5)}
                         aria-label="Kurangi 5 menit"
-                        className="h-7 w-7 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-indigo-300 inline-flex items-center justify-center"
+                        className="h-7 w-7 rounded-lg border border-[#E8DCCB] bg-[#FFFDF9] text-[#4A2E33] hover:border-[#C2852A] inline-flex items-center justify-center"
                       >
                         <Minus className="w-3 h-3" />
                       </button>
@@ -383,13 +379,13 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
                             setSecondsLeft(val * 60);
                           }
                         }}
-                        className="w-11 h-7 rounded-lg border border-slate-200 bg-white text-center font-mono-num text-[11px] font-semibold text-slate-800"
+                        className="w-11 h-7 rounded-lg border border-[#E8DCCB] bg-[#FFFDF9] text-center font-mono-num text-[11px] font-semibold text-[#23171A]"
                       />
                       <button
                         type="button"
                         onClick={() => applyFocusMinutes(focusMinutes + 5)}
                         aria-label="Tambah 5 menit"
-                        className="h-7 w-7 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-indigo-300 inline-flex items-center justify-center"
+                        className="h-7 w-7 rounded-lg border border-[#E8DCCB] bg-[#FFFDF9] text-[#4A2E33] hover:border-[#C2852A] inline-flex items-center justify-center"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
@@ -400,8 +396,8 @@ export const DynamicStudyPill: React.FC<DynamicStudyPillProps> = ({
                       onClick={() => setRunning((r) => !r)}
                       className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
                         running
-                          ? 'bg-amber-500 text-white'
-                          : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                          ? 'bg-[#C2852A] text-white'
+                          : 'bg-[#7A1C2A] hover:bg-[#5E1420] text-white'
                       }`}
                     >
                       {running ? 'Jeda' : 'Mulai'}

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
+  BookOpen,
   Calendar as CalendarIcon,
   Clock,
   Image as ImageIcon,
@@ -13,7 +14,11 @@ import {
 import { SCHEDULE_DAYS, getSessionsForClass } from '../data/schedule';
 import { SUBJECTS_BY_SLUG } from '../data/subjects';
 import { getSubjectTheme } from '../lib/subjectTheme';
-import { getResolvedSubject, getSubjectReadiness } from '../lib/subjectUtils';
+import {
+  getClassOverallReadiness,
+  getResolvedSubject,
+  getSubjectReadiness
+} from '../lib/subjectUtils';
 import { ClassId, CommunityItem, ScheduleSession, SubjectSlug, UserProgress } from '../types';
 import { SubjectIcon } from './SubjectIcon';
 
@@ -107,6 +112,11 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     [selectedClass]
   );
 
+  const overall = useMemo(
+    () => getClassOverallReadiness(selectedClass, progress, communityItems),
+    [selectedClass, progress, communityItems]
+  );
+
   const calendarCells = useMemo(
     () => buildDec2026Grid(classSessions),
     [classSessions]
@@ -130,41 +140,91 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-zinc-50">
-            Jadwal ASAS
+      {/* Editorial Deep Crimson Hero Banner */}
+      <section
+        style={{
+          backgroundImage:
+            'radial-gradient(rgba(245, 208, 138, 0.08) 1px, transparent 1px), linear-gradient(135deg, #4A0E1A 0%, #6B1525 55%, #340A13 100%)',
+          backgroundSize: '18px 18px, 100% 100%'
+        }}
+        className="rounded-3xl border border-[#8D283A]/50 p-6 sm:p-8 text-[#FFFDF9] shadow-[0_14px_38px_-14px_rgba(74,14,26,0.45)] flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+      >
+        <div className="space-y-4 max-w-2xl">
+          <div className="font-fantasy text-[11px] font-semibold tracking-widest text-[#F0C26E] uppercase">
+            ASAS GANJIL · KELAS {selectedClass} · MAN 19 JAKARTA
+          </div>
+
+          <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-extrabold leading-[1.12] text-[#FFFDF9]">
+            Ruang belajar <em className="italic text-[#F0C26E]">bersama</em>
+            <br />
+            Kelas XI.
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mt-1">
-            Kelas{' '}
-            <strong className="font-mono-num text-indigo-600 dark:text-indigo-400">
-              {selectedClass}
-            </strong>{' '}
-            · Semester Ganjil 2026/2027 (30 Nov - 7 Des)
+
+          <p className="font-novel text-xs sm:text-sm text-[#F4DCE0] leading-relaxed max-w-xl">
+            Jadwal resmi ASAS 30 Nov - 7 Des 2026, checklist kisi-kisi, serta materi &amp; soal hasil kolaborasi teman seangkatan.
           </p>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                const firstSession = classSessions[0];
+                if (firstSession) onOpenSubject(firstSession.subjectSlug, 'kisi');
+              }}
+              className="min-h-[42px] px-4 rounded-xl bg-[#D49A3A] hover:bg-[#E0A949] text-[#23171A] text-xs font-bold inline-flex items-center gap-2 shadow-sm transition-colors"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Mulai Belajar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setImageZoom(1);
+                setImageModalOpen(true);
+              }}
+              className="min-h-[42px] px-4 rounded-xl border border-[#FFFDF9]/25 bg-[#FFFDF9]/10 hover:bg-[#FFFDF9]/18 text-[#FFFDF9] text-xs font-semibold inline-flex items-center gap-2 transition-colors"
+            >
+              <ImageIcon className="w-4 h-4 text-[#F0C26E]" />
+              <span>Lihat Jadwal Asli</span>
+            </button>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setImageZoom(1);
-            setImageModalOpen(true);
-          }}
-          className="min-h-[44px] sm:min-h-[40px] px-4 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] shadow-[0_2px_10px_rgba(15,23,42,0.03)] hover:border-indigo-300 dark:hover:border-indigo-500/40 text-xs font-semibold text-slate-800 dark:text-zinc-100 inline-flex items-center justify-center gap-2 transition-colors"
-        >
-          <ImageIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-          <span>Lihat Jadwal Asli</span>
-        </button>
-      </div>
+        {/* Stat Tiles */}
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-3 shrink-0">
+          <div className="rounded-2xl border border-[#FFFDF9]/15 bg-[#2B0810]/55 px-3.5 py-3 min-w-[92px]">
+            <div className="font-mono-num text-xl font-bold text-[#F0C26E]">
+              {overall.totalSubjects}
+            </div>
+            <div className="font-fantasy text-[10px] text-[#E9C9CE] uppercase mt-0.5">
+              Mapel
+            </div>
+          </div>
+          <div className="rounded-2xl border border-[#FFFDF9]/15 bg-[#2B0810]/55 px-3.5 py-3 min-w-[92px]">
+            <div className="font-mono-num text-xl font-bold text-[#FFFDF9]">
+              {overall.percent}%
+            </div>
+            <div className="font-fantasy text-[10px] text-[#E9C9CE] uppercase mt-0.5">
+              Kesiapan
+            </div>
+          </div>
+          <div className="rounded-2xl border border-[#FFFDF9]/15 bg-[#2B0810]/55 px-3.5 py-3 min-w-[92px]">
+            <div className="font-mono-num text-xl font-bold text-[#FFFDF9]">
+              {overall.totalKisi}
+            </div>
+            <div className="font-fantasy text-[10px] text-[#E9C9CE] uppercase mt-0.5">
+              Indikator
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Mobile Horizontal Scrollable Date Pill Strip */}
       <section className="md:hidden space-y-2.5">
         <div className="flex items-center justify-between px-0.5">
-          <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-            Tanggal Ujian
-          </span>
-          <span className="font-mono-num text-[11px] text-slate-400">Geser ke samping</span>
+          <span className="text-xs font-semibold text-[#4A2E33]">Tanggal Ujian</span>
+          <span className="font-mono-num text-[11px] text-[#8A6D72]">Geser ke samping</span>
         </div>
 
         <div className="flex items-center gap-2 overflow-x-auto pb-1.5 snap-x">
@@ -178,8 +238,8 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                 onClick={() => openQuickPeek(day.date)}
                 className={`snap-start shrink-0 min-h-[50px] px-4 py-2 rounded-2xl border text-left transition-all ${
                   active
-                    ? 'border-indigo-500 bg-indigo-600 text-white shadow-sm'
-                    : 'border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] text-slate-700 dark:text-zinc-300'
+                    ? 'border-[#7A1C2A] bg-[#7A1C2A] text-[#FFFDF9] shadow-sm'
+                    : 'border-[#E8DCCB] bg-[#FFFDF9] text-[#4A2E33]'
                 }`}
               >
                 <div className="text-[11px] opacity-80">{day.dayName}</div>
@@ -193,22 +253,22 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       </section>
 
       {/* Desktop Editorial Calendar */}
-      <section className="hidden md:block rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] shadow-[0_2px_10px_rgba(15,23,42,0.03)] dark:shadow-none overflow-hidden">
-        <div className="px-5 py-3.5 bg-[#0F172A] text-white flex items-center justify-between">
+      <section className="hidden md:block rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] shadow-[0_4px_20px_rgba(74,14,26,0.04)] overflow-hidden">
+        <div className="px-5 py-3.5 bg-[#4A0E1A] text-[#FFFDF9] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <CalendarIcon className="w-4 h-4 text-indigo-300" />
+            <CalendarIcon className="w-4 h-4 text-[#F0C26E]" />
             <h2 className="font-display text-sm font-bold">Desember 2026</h2>
           </div>
-          <span className="font-mono-num text-xs text-slate-300">
+          <span className="font-mono-num text-xs text-[#F4DCE0]">
             Klik tanggal atau mapel untuk Quick-Peek
           </span>
         </div>
 
-        <div className="grid grid-cols-7 border-b border-slate-200/80 dark:border-white/10 bg-[#F7F8FA] dark:bg-[#181B22]">
+        <div className="grid grid-cols-7 border-b border-[#E8DCCB] bg-[#F5EDE0]/75">
           {WEEKDAYS.map((wd) => (
             <div
               key={wd}
-              className="py-2 px-3 text-[11px] font-mono-num font-semibold uppercase text-slate-500 dark:text-zinc-400"
+              className="py-2 px-3 text-[11px] font-mono-num font-semibold uppercase text-[#7A6469]"
             >
               {wd}
             </div>
@@ -236,13 +296,13 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                     openQuickPeek(cell.dateStr);
                   }
                 }}
-                className={`min-h-[96px] p-2.5 text-left border-b border-r border-slate-200/70 dark:border-white/10 flex flex-col gap-1.5 transition-colors ${
+                className={`min-h-[96px] p-2.5 text-left border-b border-r border-[#E8DCCB]/75 flex flex-col gap-1.5 transition-colors ${
                   (idx + 1) % 7 === 0 ? 'border-r-0' : ''
                 } ${
                   isSelected
-                    ? 'bg-indigo-50/70 dark:bg-indigo-500/10 ring-1 ring-inset ring-indigo-500/50'
+                    ? 'bg-[#F9EAEC]/60 ring-1 ring-inset ring-[#7A1C2A]/50'
                     : hasExam
-                    ? 'cursor-pointer hover:bg-[#F7F8FA] dark:hover:bg-[#181B22]'
+                    ? 'cursor-pointer hover:bg-[#FBF6EE]'
                     : 'opacity-55'
                 }`}
               >
@@ -250,12 +310,12 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                   <span
                     className={`font-mono-num text-xs font-semibold ${
                       cell.isNov
-                        ? 'px-1.5 py-0.5 rounded-md bg-[#0F172A] text-white'
+                        ? 'px-1.5 py-0.5 rounded-md bg-[#4A0E1A] text-[#F5D08A]'
                         : isSelected
-                        ? 'text-indigo-600 dark:text-indigo-300'
+                        ? 'text-[#7A1C2A]'
                         : outOfMonth
-                        ? 'text-slate-400 dark:text-zinc-500'
-                        : 'text-slate-800 dark:text-zinc-200'
+                        ? 'text-[#A28D91]'
+                        : 'text-[#23171A]'
                     }`}
                   >
                     {cell.isNov ? '30 Nov' : cell.isJan ? `${cell.dayNum} Jan` : cell.dayNum}
@@ -288,17 +348,17 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
         </div>
       </section>
 
-      {/* Selected Day Session Cards (Always visible below) */}
+      {/* Selected Day Session Cards */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-zinc-100">
+          <h2 className="font-display text-base sm:text-lg font-bold text-[#23171A]">
             {daySessions.length > 0 ? activeDay.fullLabel : `Tanggal ${selectedDate}`}
           </h2>
           {daySessions.length > 0 && (
             <button
               type="button"
               onClick={() => openQuickPeek(selectedDate)}
-              className="hidden md:inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="hidden md:inline-flex items-center gap-1 text-xs font-semibold text-[#7A1C2A] hover:underline"
             >
               <span>Buka Quick-Peek</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -307,14 +367,14 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
         </div>
 
         {daySessions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-white/70 dark:bg-[#111318]/60 p-6 text-center space-y-3">
-            <p className="text-sm text-slate-600 dark:text-zinc-400">
+          <div className="rounded-2xl border border-dashed border-[#D6C4AF] bg-[#FFFDF9]/80 p-6 text-center space-y-3">
+            <p className="font-novel text-sm text-[#7A6469]">
               Tidak ada ujian ASAS pada tanggal ini.
             </p>
             <button
               type="button"
               onClick={() => setSelectedDate('2026-11-30')}
-              className="min-h-[40px] px-4 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold"
+              className="min-h-[40px] px-4 rounded-xl bg-[#4A0E1A] hover:bg-[#7A1C2A] text-[#FFFDF9] text-xs font-semibold"
             >
               Lompat ke 30 Nov
             </button>
@@ -341,15 +401,15 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                       onOpenSubject(subj.slug, 'kisi');
                     }
                   }}
-                  className={`cursor-pointer rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] shadow-[0_2px_10px_rgba(15,23,42,0.03)] dark:shadow-none p-5 space-y-4 transition-all ${pTheme.hoverGlow}`}
+                  className={`cursor-pointer rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] shadow-[0_2px_12px_rgba(74,14,26,0.04)] p-5 space-y-4 transition-all ${pTheme.hoverGlow}`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 font-mono-num text-xs font-semibold text-slate-600 dark:text-zinc-300">
-                      <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span className="inline-flex items-center gap-1.5 font-mono-num text-xs font-semibold text-[#5C4449]">
+                      <Clock className="w-3.5 h-3.5 text-[#7A1C2A]" />
                       {session.startTime} - {session.endTime} WIB
                     </span>
                     {readiness.percent > 0 && (
-                      <span className="font-mono-num text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                      <span className="font-mono-num text-[11px] font-bold text-[#7A1C2A]">
                         {readiness.percent}%
                       </span>
                     )}
@@ -362,10 +422,10 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                       <SubjectIcon name={subj.iconName} className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <h3 className="font-display text-base font-bold text-slate-900 dark:text-zinc-100 truncate">
+                      <h3 className="font-display text-base font-bold text-[#23171A] truncate">
                         {subj.name}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-zinc-400">
+                      <p className="text-xs text-[#7A6469]">
                         {readiness.hasContent
                           ? `${subj.chapters.length} bab · ${subj.quizzes.length} soal`
                           : 'Belum ada materi'}
@@ -386,7 +446,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-slate-900/40 dark:bg-black/60 backdrop-blur-sm flex items-end md:items-stretch md:justify-end"
+            className="fixed inset-0 z-50 bg-[#23171A]/45 backdrop-blur-sm flex items-end md:items-stretch md:justify-end"
             onClick={() => setDrawerOpen(false)}
           >
             <motion.aside
@@ -398,17 +458,16 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
               exit={{ y: 80, opacity: 0 }}
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full md:w-[440px] max-h-[85vh] md:max-h-full rounded-t-3xl md:rounded-none md:rounded-l-3xl bg-white dark:bg-[#111318] border-t md:border-t-0 md:border-l border-slate-200 dark:border-white/10 p-5 sm:p-6 overflow-y-auto space-y-5 shadow-2xl"
+              className="w-full md:w-[440px] max-h-[85vh] md:max-h-full rounded-t-3xl md:rounded-none md:rounded-l-3xl bg-[#FFFDF9] border-t md:border-t-0 md:border-l border-[#E8DCCB] p-5 sm:p-6 overflow-y-auto space-y-5 shadow-2xl"
             >
-              {/* Mobile drag handle */}
-              <div className="md:hidden w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto -mt-1" />
+              <div className="md:hidden w-10 h-1 rounded-full bg-[#D6C4AF] mx-auto -mt-1" />
 
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-white/10 pb-4">
+              <div className="flex items-start justify-between gap-3 border-b border-[#E8DCCB]/80 pb-4">
                 <div>
-                  <span className="font-mono-num text-[11px] font-semibold uppercase text-indigo-600 dark:text-indigo-400">
+                  <span className="font-fantasy text-[11px] font-semibold uppercase text-[#7A1C2A]">
                     Quick-Peek · Kelas {selectedClass}
                   </span>
-                  <h3 className="font-display text-lg font-bold text-slate-900 dark:text-zinc-50 mt-0.5">
+                  <h3 className="font-display text-lg font-bold text-[#23171A] mt-0.5">
                     {activeDay.fullLabel}
                   </h3>
                 </div>
@@ -416,7 +475,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   aria-label="Tutup Quick-Peek"
-                  className="min-h-[38px] min-w-[38px] rounded-xl bg-slate-100 dark:bg-white/10 inline-flex items-center justify-center text-slate-600 dark:text-zinc-300"
+                  className="min-h-[38px] min-w-[38px] rounded-xl bg-[#F5EDE0] inline-flex items-center justify-center text-[#5C4449] hover:text-[#23171A]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -434,8 +493,8 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                       key={session.id}
                       className={`rounded-2xl border p-4 space-y-3 ${
                         isFocused
-                          ? 'border-indigo-400 bg-indigo-50/40 dark:bg-indigo-500/10 dark:border-indigo-500/40'
-                          : 'border-slate-200/80 dark:border-white/10 bg-[#F7F8FA] dark:bg-[#181B22]'
+                          ? 'border-[#C97B86] bg-[#F9EAEC]/55'
+                          : 'border-[#E8DCCB] bg-[#FBF6EE]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -446,10 +505,10 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                             <SubjectIcon name={subj.iconName} className="w-4 h-4" />
                           </div>
                           <div className="min-w-0">
-                            <h4 className="font-display text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
+                            <h4 className="font-display text-sm font-bold text-[#23171A] truncate">
                               {subj.name}
                             </h4>
-                            <div className="font-mono-num text-[11px] text-slate-500 dark:text-zinc-400">
+                            <div className="font-mono-num text-[11px] text-[#7A6469]">
                               {session.startTime} - {session.endTime} WIB
                             </div>
                           </div>
@@ -457,18 +516,18 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                       </div>
 
                       {subj.kisiKisi.length > 0 ? (
-                        <div className="space-y-1.5 text-xs text-slate-600 dark:text-zinc-300">
-                          <div className="font-semibold text-slate-700 dark:text-zinc-200">
+                        <div className="space-y-1.5 text-xs text-[#5C4449]">
+                          <div className="font-semibold text-[#23171A]">
                             Preview Kisi-Kisi ({subj.kisiKisi.length}):
                           </div>
-                          <ul className="list-disc pl-4 space-y-1">
+                          <ul className="font-novel list-disc pl-4 space-y-1">
                             {subj.kisiKisi.slice(0, 2).map((k) => (
                               <li key={k.id}>{k.topic}</li>
                             ))}
                           </ul>
                         </div>
                       ) : (
-                        <p className="text-xs text-slate-500 dark:text-zinc-400">
+                        <p className="font-novel text-xs text-[#7A6469]">
                           Kisi-kisi & materi belum ditambahkan.
                         </p>
                       )}
@@ -480,7 +539,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                             setDrawerOpen(false);
                             onOpenSubject(subj.slug, 'materi');
                           }}
-                          className="flex-1 min-h-[40px] px-3 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-xs font-semibold transition-colors"
+                          className="flex-1 min-h-[40px] px-3 rounded-xl bg-[#4A0E1A] hover:bg-[#7A1C2A] text-[#FFFDF9] text-xs font-semibold transition-colors"
                         >
                           Mulai Belajar
                         </button>
@@ -491,7 +550,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                               setDrawerOpen(false);
                               onOpenSubject(subj.slug, 'kuis');
                             }}
-                            className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#111318] text-xs font-semibold text-slate-800 dark:text-zinc-100"
+                            className="min-h-[40px] px-3.5 rounded-xl border border-[#E8DCCB] bg-[#FFFDF9] text-xs font-semibold text-[#23171A]"
                           >
                             Kuis ({subj.quizzes.length})
                           </button>
@@ -512,18 +571,18 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Foto Jadwal Resmi ASAS"
-          className="fixed inset-0 z-50 flex flex-col bg-slate-950/85 backdrop-blur-sm p-3 sm:p-6"
+          className="fixed inset-0 z-50 flex flex-col bg-[#1B090D]/90 backdrop-blur-sm p-3 sm:p-6"
           onClick={() => setImageModalOpen(false)}
         >
           <div
-            className="mx-auto w-full max-w-5xl flex items-center justify-between pb-3 text-white"
+            className="mx-auto w-full max-w-5xl flex items-center justify-between pb-3 text-[#FFFDF9]"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
               <h3 className="font-display text-sm sm:text-base font-bold">
                 Jadwal Resmi ASAS Ganjil Kelas XI MAN 19 Jakarta
               </h3>
-              <p className="font-mono-num text-[11px] text-slate-300">
+              <p className="font-mono-num text-[11px] text-[#E9C9CE]">
                 Zoom: {Math.round(imageZoom * 100)}%
               </p>
             </div>
@@ -557,7 +616,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                 type="button"
                 onClick={() => setImageModalOpen(false)}
                 aria-label="Tutup modal jadwal"
-                className="min-h-[44px] min-w-[44px] rounded-xl bg-white/15 hover:bg-rose-500/80 inline-flex items-center justify-center"
+                className="min-h-[44px] min-w-[44px] rounded-xl bg-white/15 hover:bg-rose-600/80 inline-flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -565,12 +624,12 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
           </div>
 
           <div
-            className="flex-1 overflow-auto rounded-2xl border border-white/15 bg-[#09090B] flex items-center justify-center p-4"
+            className="flex-1 overflow-auto rounded-2xl border border-white/15 bg-[#120608] flex items-center justify-center p-4"
             onClick={(e) => e.stopPropagation()}
           >
             {imageError ? (
-              <div className="max-w-md text-center space-y-2 text-zinc-300">
-                <ImageIcon className="w-10 h-10 mx-auto text-zinc-500" />
+              <div className="max-w-md text-center space-y-2 text-[#E9C9CE]">
+                <ImageIcon className="w-10 h-10 mx-auto text-[#8A6D72]" />
                 <p className="text-sm font-semibold">
                   File gambar jadwal belum tersedia di /jadwal-asli.jpg
                 </p>

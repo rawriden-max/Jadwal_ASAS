@@ -24,7 +24,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
   return (
     <aside
       aria-label="Navigasi Utama Desktop"
-      className="hidden md:flex flex-col justify-between w-52 lg:w-56 shrink-0 py-5 pl-3 pr-3 lg:pl-4 lg:pr-4 border-r border-slate-200/60"
+      className="hidden md:flex sticky top-[76px] self-start h-[calc(100vh-5.5rem)] flex-col justify-between w-52 lg:w-56 shrink-0 py-5 pl-3 pr-3 lg:pl-4 lg:pr-4 border-r border-[#E8DCCB]/80"
     >
       <nav className="flex flex-col gap-1">
         {navItems.map((item) => {
@@ -38,15 +38,15 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
               aria-current={active ? 'page' : undefined}
               className={`relative w-full py-2.5 px-3.5 rounded-xl flex items-center gap-3 text-sm font-medium transition-colors ${
                 active
-                  ? 'text-indigo-700 dark:text-indigo-300 font-semibold'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100'
+                  ? 'text-[#7A1C2A] font-semibold'
+                  : 'text-[#6A5257] hover:text-[#23171A]'
               }`}
             >
               {active && (
                 <motion.span
                   layoutId="sidebar-pill"
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/70 dark:border-indigo-500/25"
+                  className="absolute inset-0 rounded-xl bg-[#F9EAEC] border border-[#E4B8BF]"
                 />
               )}
               <Icon className="relative z-10 w-4 h-4 shrink-0" />
@@ -56,16 +56,22 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
         })}
       </nav>
 
-      <div className="pt-4 border-t border-slate-200/70 dark:border-white/10">
+      <div className="pt-4 border-t border-[#E8DCCB]/80 space-y-3">
         <button
           type="button"
           onClick={onOpenImportModal}
-          className="w-full py-2.5 px-3.5 rounded-xl flex items-center gap-3 text-xs font-medium text-slate-500 dark:text-zinc-400 hover:bg-white dark:hover:bg-[#111318] hover:text-slate-900 dark:hover:text-zinc-100 border border-transparent hover:border-slate-200/80 dark:hover:border-white/10 transition-colors"
-          title="Impor Soal JSON, Share Link & Progres"
+          className="w-full py-2.5 px-3.5 rounded-xl flex items-center gap-3 text-xs font-semibold text-[#5C4449] hover:bg-[#FFFDF9] hover:text-[#7A1C2A] border border-transparent hover:border-[#E8DCCB] transition-colors"
+          title="Upload File Kisi-Kisi/Materi/Soal, Share Link & Progres"
         >
-          <Database className="w-4 h-4 shrink-0 text-slate-400" />
+          <Database className="w-4 h-4 shrink-0 text-[#C2852A]" />
           <span>Impor & Sync</span>
         </button>
+
+        <div className="px-3.5">
+          <span className="font-script text-lg text-[#8A6D72] select-none block leading-none">
+            By Aydin Ilyas Danadyaksa
+          </span>
+        </div>
       </div>
     </aside>
   );

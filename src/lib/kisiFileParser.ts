@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { QuizQuestion } from '../types';
+import { Chapter, QuizQuestion } from '../types';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -23,6 +23,19 @@ export interface ParsedSoalFileResult {
   sourceFormat: string;
 }
 
+export interface SmartUploadResult {
+  title: string;
+  kisiLines: string[];
+  chapters: Chapter[];
+  questions: QuizQuestion[];
+  sourceFormat: string;
+  isImageBasedPdf: boolean;
+  summaryNote: string;
+}
+
+const CLOSING_OR_NOISE_REGEX =
+  /^(terima kasih(\s+banyak)?|thank you|thanks|sekian(\s+dan\s+terima\s+kasih)?|wassalamu['’]?alaikum.*|assalamu['’]?alaikum.*|selesai|penutup|daftar pustaka|referensi|slide\s*\d+|halaman\s*\d+|\d+\s*\/\s*\d+)[.!]?$/i;
+
 const HEADER_SKIP_REGEX =
   /^(kisi[- ]?kisi|madrasah|kementerian|tahun ajaran|tahun pelajaran|semester|mata pelajaran|kelas|alokasi waktu|jumlah soal|kurikulum|bentuk soal|penyusun|guru pengampu|nip\.|jakarta,|halaman \d+|\d+\s*\/\s*\d+)$/i;
 
@@ -43,14 +56,32 @@ function stripBulletPrefix(s: string): string {
     .trim();
 }
 
-function isBoilerplateLine(line: string): boolean {
+function isClosingOrMathNoise(line: string): boolean {
   const clean = normalizeWhitespace(line);
   if (clean.length < 8) return true;
+  if (CLOSING_OR_NOISE_REGEX.test(clean)) return true;
   if (HEADER_SKIP_REGEX.test(clean)) return true;
   if (/^(no\.?\s*\||mata pelajaran\s*:|kelas\s*:|semester\s*:|tahun\s*:)/i.test(clean)) {
     return true;
   }
+  // Skip pure math equation / fragment lines (e.g. "x + 2x - 3 = (x + 3)(x - 1)")
+  const letters = (clean.match(/[a-zA-Z]/g) || []).length;
+  const words = clean.split(/\s+/).filter((w) => /[a-zA-Z]{3,}/.test(w));
+  if (words.length < 2 && /[=+\-*/^()0-9]/.test(clean)) return true;
+  if (letters < 6) return true;
   return false;
+}
+
+function cleanFileTitleFromName(name: string): string {
+  return (
+    normalizeWhitespace(
+      name
+        .replace(/\.[^.]+$/, '')
+        .replace(/\s*\(\d+\)\s*$/, '')
+        .replace(/_\d{6}_\d{6}/g, '')
+        .replace(/[_-]+/g, ' ')
+    ) || 'Materi Tambahan'
+  );
 }
 
 function formatCellsToLine(rawCells: string[]): string | null {
@@ -67,7 +98,7 @@ function formatCellsToLine(rawCells: string[]): string | null {
 
   if (meaningful.length === 1) {
     const single = stripBulletPrefix(meaningful[0]);
-    return isBoilerplateLine(single) ? null : single;
+    return isClosingOrMathNoise(single) ? null : single;
   }
 
   const first = stripBulletPrefix(meaningful[0]);
@@ -75,18 +106,20 @@ function formatCellsToLine(rawCells: string[]): string | null {
   const longestRest = rest.reduce((a, b) => (b.length > a.length ? b : a), rest[0]);
 
   if (first.length > 75 && longestRest.length <= 35) {
-    return `${longestRest} | ${first}`;
+    const res = `${longestRest} | ${first}`;
+    return isClosingOrMathNoise(first) ? null : res;
   }
-  if (first === longestRest) return first;
+  if (first === longestRest) return isClosingOrMathNoise(first) ? null : first;
   const combined = `${first} | ${longestRest}`;
-  return isBoilerplateLine(combined) ? null : combined;
+  return isClosingOrMathNoise(longestRest) && isClosingOrMathNoise(first) ? null : combined;
 }
 
-export function cleanRawLines(rawLines: string[]): string[] {
+export function cleanRawLines(rawLines: string[], maxItems = 40): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
 
   for (const raw of rawLines) {
+    if (result.length >= maxItems) break;
     const trimmed = normalizeWhitespace(raw);
     if (!trimmed) continue;
 
@@ -101,7 +134,7 @@ export function cleanRawLines(rawLines: string[]): string[] {
     }
 
     const stripped = stripBulletPrefix(trimmed);
-    if (isBoilerplateLine(stripped)) continue;
+    if (isClosingOrMathNoise(stripped)) continue;
     if (!seen.has(stripped.toLowerCase())) {
       seen.add(stripped.toLowerCase());
       result.push(stripped);
@@ -157,7 +190,7 @@ function getXmlElementText(el: Element): string {
   return normalizeWhitespace(textNodes.map((n) => n.textContent || '').join(' '));
 }
 
-async function parseDocxKisi(file: File): Promise<string[]> {
+async function parseDocxKisi(file: File): Promise<{ lines: string[]; fromTable: boolean }> {
   const xmlDoc = await readDocxXml(file);
 
   const getParagraphsInElement = (el: Element): string => {
@@ -182,22 +215,30 @@ async function parseDocxKisi(file: File): Promise<string[]> {
   }
 
   if (tableLines.length >= 2) {
-    return tableLines;
+    return { lines: tableLines.slice(0, 45), fromTable: true };
   }
 
   const paragraphs = Array.from(xmlDoc.getElementsByTagName('*')).filter(
     (n) => n.localName === 'p'
   );
   const rawParagraphs = paragraphs.map(getXmlElementText).filter(Boolean);
-  return cleanRawLines(rawParagraphs);
+  return { lines: cleanRawLines(rawParagraphs, 35), fromTable: false };
 }
 
-async function extractPdfRawLines(file: File, keepPipeCols: boolean): Promise<string[]> {
+interface PdfInspectionResult {
+  numPages: number;
+  pageLines: string[][];
+  totalTextChars: number;
+  avgCharsPerPage: number;
+}
+
+async function inspectPdfText(file: File, keepPipeCols: boolean): Promise<PdfInspectionResult> {
   const buf = await file.arrayBuffer();
   const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buf) });
   const pdf = await loadingTask.promise;
 
-  const rawLines: string[] = [];
+  const pageLines: string[][] = [];
+  let totalTextChars = 0;
 
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
@@ -206,6 +247,7 @@ async function extractPdfRawLines(file: File, keepPipeCols: boolean): Promise<st
     const rowsMap = new Map<number, Array<{ x: number; str: string }>>();
     for (const item of content.items) {
       if (!('str' in item) || !item.str.trim()) continue;
+      totalTextChars += item.str.trim().length;
       const transform = item.transform as number[] | undefined;
       const x = transform ? transform[4] : 0;
       const y = transform ? transform[5] : 0;
@@ -215,6 +257,7 @@ async function extractPdfRawLines(file: File, keepPipeCols: boolean): Promise<st
       rowsMap.set(yBucket, arr);
     }
 
+    const linesOnPage: string[] = [];
     const sortedYs = Array.from(rowsMap.keys()).sort((a, b) => b - a);
     for (const yKey of sortedYs) {
       const items = rowsMap.get(yKey)!.sort((a, b) => a.x - b.x);
@@ -228,11 +271,58 @@ async function extractPdfRawLines(file: File, keepPipeCols: boolean): Promise<st
         }
         prevX = it.x + it.str.length * 4;
       }
-      if (line.trim()) rawLines.push(line.trim());
+      if (line.trim()) linesOnPage.push(line.trim());
     }
+    pageLines.push(linesOnPage);
   }
 
-  return rawLines;
+  return {
+    numPages: pdf.numPages,
+    pageLines,
+    totalTextChars,
+    avgCharsPerPage: pdf.numPages > 0 ? totalTextChars / pdf.numPages : 0
+  };
+}
+
+export async function renderPdfPagesToImages(
+  file: File,
+  pageLines?: string[][],
+  maxPages = 16
+): Promise<string[]> {
+  const buf = await file.arrayBuffer();
+  const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buf) });
+  const pdf = await loadingTask.promise;
+
+  const images: string[] = [];
+  const limit = Math.min(pdf.numPages, maxPages);
+
+  for (let p = 1; p <= limit; p++) {
+    // Skip pages whose only extracted text is "Terima Kasih" or closing slide words
+    const pText = normalizeWhitespace((pageLines?.[p - 1] || []).join(' '));
+    if (pText && CLOSING_OR_NOISE_REGEX.test(pText)) {
+      continue;
+    }
+
+    const page = await pdf.getPage(p);
+    const baseViewport = page.getViewport({ scale: 1 });
+    const targetScale = Math.min(1.5, 820 / Math.max(1, baseViewport.width));
+    const viewport = page.getViewport({ scale: targetScale });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+    images.push(dataUrl);
+  }
+
+  return images;
 }
 
 export async function extractRawTextLines(
@@ -250,7 +340,8 @@ export async function extractRawTextLines(
   }
 
   if (lowerName.endsWith('.pdf')) {
-    const rawLines = await extractPdfRawLines(file, false);
+    const inspected = await inspectPdfText(file, false);
+    const rawLines = inspected.pageLines.flat();
     return { rawLines, sourceFormat: 'PDF (.pdf)', text: rawLines.join('\n') };
   }
 
@@ -269,17 +360,59 @@ export async function extractRawTextLines(
   throw new Error('Format file belum didukung. Gunakan file PDF, Word (.docx), .txt, atau .csv.');
 }
 
+function extractConciseTopics(rawLines: string[], maxItems = 30): string[] {
+  const headingCandidates: string[] = [];
+  const seen = new Set<string>();
+
+  for (const raw of rawLines) {
+    const clean = normalizeWhitespace(raw);
+    if (!clean || isClosingOrMathNoise(clean)) continue;
+    const stripped = stripBulletPrefix(clean);
+    if (isClosingOrMathNoise(stripped)) continue;
+
+    const looksLikeHeading =
+      /^(bab\s*\d+|topik|materi|indikator|kd\s*\d|sub\s*bab|\d+\.\s+[A-Z]|[A-Z]\.\s+[A-Z])/i.test(
+        clean
+      ) ||
+      (stripped.length >= 12 &&
+        stripped.length <= 90 &&
+        !/[.!?]$/.test(stripped) &&
+        !/[=<>]/.test(stripped));
+
+    if (looksLikeHeading && !seen.has(stripped.toLowerCase())) {
+      seen.add(stripped.toLowerCase());
+      headingCandidates.push(stripped);
+      if (headingCandidates.length >= maxItems) break;
+    }
+  }
+
+  if (headingCandidates.length >= 2) {
+    return headingCandidates;
+  }
+
+  return cleanRawLines(rawLines, maxItems);
+}
+
 export async function parseKisiFile(file: File): Promise<ParsedKisiFileResult> {
   const lowerName = file.name.toLowerCase();
 
   if (lowerName.endsWith('.docx')) {
-    const lines = await parseDocxKisi(file);
+    const { lines } = await parseDocxKisi(file);
     return { lines, detectedCount: lines.length, sourceFormat: 'Word (.docx)' };
   }
 
   if (lowerName.endsWith('.pdf')) {
-    const rawLines = await extractPdfRawLines(file, true);
-    const lines = cleanRawLines(rawLines);
+    const inspected = await inspectPdfText(file, true);
+    if (inspected.avgCharsPerPage < 30) {
+      const cleanTitle = cleanFileTitleFromName(file.name);
+      return {
+        lines: [`${cleanTitle} | Mempelajari materi & latihan soal pada slide ${cleanTitle}`],
+        detectedCount: 1,
+        sourceFormat: 'PDF Slide/Gambar (.pdf)'
+      };
+    }
+    const flat = inspected.pageLines.flat();
+    const lines = flat.length > 45 ? extractConciseTopics(flat, 30) : cleanRawLines(flat, 35);
     return { lines, detectedCount: lines.length, sourceFormat: 'PDF (.pdf)' };
   }
 
@@ -296,12 +429,13 @@ export async function parseKisiFile(file: File): Promise<ParsedKisiFileResult> {
         out.push(formatted);
       }
     }
-    return { lines: out, detectedCount: out.length, sourceFormat: 'Tabel (.csv/.tsv)' };
+    return { lines: out.slice(0, 45), detectedCount: out.slice(0, 45).length, sourceFormat: 'Tabel (.csv/.tsv)' };
   }
 
   if (lowerName.endsWith('.txt') || lowerName.endsWith('.md')) {
     const text = await file.text();
-    const lines = cleanRawLines(text.split(/\r?\n/));
+    const raw = text.split(/\r?\n/).filter((l) => l.trim());
+    const lines = raw.length > 45 ? extractConciseTopics(raw, 30) : cleanRawLines(raw, 35);
     return { lines, detectedCount: lines.length, sourceFormat: 'Teks (.txt/.md)' };
   }
 
@@ -312,18 +446,16 @@ export async function parseMateriFile(file: File): Promise<ParsedMateriFileResul
   const { rawLines, sourceFormat } = await extractRawTextLines(file);
   const points = rawLines
     .map((l) => normalizeWhitespace(l))
-    .filter((l) => l.length >= 6 && !/^halaman \d+/i.test(l))
+    .filter((l) => l.length >= 6 && !CLOSING_OR_NOISE_REGEX.test(l))
     .slice(0, 80);
 
-  const cleanFileTitle = normalizeWhitespace(
-    file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ')
-  );
+  const cleanFileTitle = cleanFileTitleFromName(file.name);
   const summarySource = points[0] || '';
   const summary =
     summarySource.length > 160 ? `${summarySource.slice(0, 157)}...` : summarySource;
 
   return {
-    title: cleanFileTitle || 'Ringkasan Materi',
+    title: cleanFileTitle,
     summary: summary || 'Ringkasan materi dari file yang diunggah.',
     points,
     sourceFormat
@@ -342,6 +474,110 @@ function parseAnswerIndex(rawAns: string, optionsCount: number): number {
   const num = parseInt(ans, 10);
   if (!Number.isNaN(num) && num >= 1 && num <= optionsCount) return num - 1;
   return 0;
+}
+
+function extractQuestionsFromLines(
+  rawLines: string[],
+  stamp: number
+): { questions: QuizQuestion[]; remainingLines: string[] } {
+  const questions: QuizQuestion[] = [];
+  const consumedIndices = new Set<number>();
+
+  let curQuestionLines: { idx: number; text: string }[] = [];
+  let curOptionIndices: number[] = [];
+  let curOptions: string[] = [];
+  let curKeyRaw = '';
+  let curMetaIndices: number[] = [];
+  let curExplanation = '';
+
+  const flush = () => {
+    const rawQ = curQuestionLines.map((x) => x.text).join(' ');
+    const qText = normalizeWhitespace(rawQ.replace(/^\d+[.)]\s+/, ''));
+    if (!qText) {
+      curQuestionLines = [];
+      curOptionIndices = [];
+      curOptions = [];
+      curKeyRaw = '';
+      curMetaIndices = [];
+      curExplanation = '';
+      return;
+    }
+
+    const isTf =
+      curOptions.length === 0 && /^(benar|salah|true|false)$/i.test(curKeyRaw.trim());
+
+    if (isTf || curOptions.length >= 2) {
+      curQuestionLines.forEach((x) => consumedIndices.add(x.idx));
+      curOptionIndices.forEach((i) => consumedIndices.add(i));
+      curMetaIndices.forEach((i) => consumedIndices.add(i));
+
+      if (isTf) {
+        questions.push({
+          id: `file-q-${stamp}-${questions.length + 1}`,
+          type: 'tf',
+          points: 10,
+          question: qText,
+          options: ['Benar', 'Salah'],
+          correctIndex: parseAnswerIndex(curKeyRaw, 2),
+          explanation: curExplanation || 'Lihat kembali catatan materi pada bab terkait.'
+        });
+      } else {
+        questions.push({
+          id: `file-q-${stamp}-${questions.length + 1}`,
+          type: 'mcq',
+          points: 10,
+          question: qText,
+          options: curOptions,
+          correctIndex: parseAnswerIndex(curKeyRaw || 'A', curOptions.length),
+          explanation: curExplanation || 'Lihat kembali catatan materi pada bab terkait.'
+        });
+      }
+    }
+
+    curQuestionLines = [];
+    curOptionIndices = [];
+    curOptions = [];
+    curKeyRaw = '';
+    curMetaIndices = [];
+    curExplanation = '';
+  };
+
+  for (let i = 0; i < rawLines.length; i++) {
+    const line = normalizeWhitespace(rawLines[i]);
+    if (!line) continue;
+
+    const optMatch = line.match(/^[A-Ea-e][.)]\s+(.+)/);
+    const keyMatch = line.match(
+      /^(?:kunci(?:\s+jawaban)?|jawaban)\s*[:=-]\s*(benar|salah|true|false|[A-Ea-e]|[1-5])(?:\b|$)/i
+    );
+    const expMatch = line.match(/^(?:pembahasan|penjelasan)\s*[:=-]\s*(.+)/i);
+
+    if (keyMatch) {
+      curKeyRaw = keyMatch[1];
+      curMetaIndices.push(i);
+      continue;
+    }
+    if (expMatch) {
+      curExplanation = expMatch[1];
+      curMetaIndices.push(i);
+      continue;
+    }
+    if (optMatch) {
+      curOptions.push(optMatch[1].trim());
+      curOptionIndices.push(i);
+      continue;
+    }
+
+    const startsNumbered = /^\d+[.)]\s+/.test(line);
+    if (curQuestionLines.length > 0 && (curOptions.length >= 2 || curKeyRaw || startsNumbered)) {
+      flush();
+    }
+    curQuestionLines.push({ idx: i, text: line });
+  }
+  flush();
+
+  const remainingLines = rawLines.filter((_, idx) => !consumedIndices.has(idx));
+  return { questions, remainingLines };
 }
 
 export async function parseSoalFile(file: File): Promise<ParsedSoalFileResult> {
@@ -365,13 +601,9 @@ export async function parseSoalFile(file: File): Promise<ParsedSoalFileResult> {
       const question = cols[0];
       if (!question || question.length < 4) continue;
 
-      // Support: Soal | A | B | C | D | [E] | Kunci | [Pembahasan]
-      // or Benar/Salah: Soal | Benar | Salah | Kunci | [Pembahasan]
       const tail = cols.slice(1);
       const isTf =
-        tail.length >= 3 &&
-        /^benar$/i.test(tail[0]) &&
-        /^salah$/i.test(tail[1]);
+        tail.length >= 3 && /^benar$/i.test(tail[0]) && /^salah$/i.test(tail[1]);
 
       if (isTf) {
         const correctIndex = parseAnswerIndex(tail[2] || 'Benar', 2);
@@ -387,7 +619,6 @@ export async function parseSoalFile(file: File): Promise<ParsedSoalFileResult> {
         continue;
       }
 
-      // Collect non-empty option columns before the answer key column
       let keyPos = tail.findIndex((c) => /^([A-Ea-e]|[1-5]|benar|salah)$/i.test(c));
       if (keyPos < 2) keyPos = Math.min(tail.length - 1, 4);
       const options = tail.slice(0, keyPos).filter(Boolean);
@@ -410,78 +641,178 @@ export async function parseSoalFile(file: File): Promise<ParsedSoalFileResult> {
   }
 
   const { rawLines, sourceFormat } = await extractRawTextLines(file);
-  const questions: QuizQuestion[] = [];
-
-  let curQuestion = '';
-  let curOptions: string[] = [];
-  let curKeyRaw = '';
-  let curExplanation = '';
-
-  const flush = () => {
-    const qText = normalizeWhitespace(curQuestion.replace(/^\d+[.)]\s+/, ''));
-    if (!qText) return;
-
-    const isTf =
-      curOptions.length === 0 && /^(benar|salah|true|false)$/i.test(curKeyRaw.trim());
-
-    if (isTf) {
-      questions.push({
-        id: `file-q-${stamp}-${questions.length + 1}`,
-        type: 'tf',
-        points: 10,
-        question: qText,
-        options: ['Benar', 'Salah'],
-        correctIndex: parseAnswerIndex(curKeyRaw, 2),
-        explanation: curExplanation || 'Lihat kembali catatan materi pada bab terkait.'
-      });
-    } else if (curOptions.length >= 2) {
-      questions.push({
-        id: `file-q-${stamp}-${questions.length + 1}`,
-        type: 'mcq',
-        points: 10,
-        question: qText,
-        options: curOptions,
-        correctIndex: parseAnswerIndex(curKeyRaw || 'A', curOptions.length),
-        explanation: curExplanation || 'Lihat kembali catatan materi pada bab terkait.'
-      });
-    }
-
-    curQuestion = '';
-    curOptions = [];
-    curKeyRaw = '';
-    curExplanation = '';
-  };
-
-  for (const rawLine of rawLines) {
-    const line = normalizeWhitespace(rawLine);
-    if (!line) continue;
-
-    const optMatch = line.match(/^[A-Ea-e][.)]\s+(.+)/);
-    const keyMatch = line.match(
-      /^(?:kunci(?:\s+jawaban)?|jawaban)\s*[:=-]\s*([A-Ea-e]|benar|salah|[1-5])/i
-    );
-    const expMatch = line.match(/^(?:pembahasan|penjelasan)\s*[:=-]\s*(.+)/i);
-
-    if (keyMatch) {
-      curKeyRaw = keyMatch[1];
-      continue;
-    }
-    if (expMatch) {
-      curExplanation = expMatch[1];
-      continue;
-    }
-    if (optMatch) {
-      curOptions.push(optMatch[1].trim());
-      continue;
-    }
-
-    const startsNumbered = /^\d+[.)]\s+/.test(line);
-    if (curQuestion && (curOptions.length >= 2 || curKeyRaw || startsNumbered)) {
-      flush();
-    }
-    curQuestion = curQuestion ? `${curQuestion} ${line}` : line;
-  }
-  flush();
-
+  const { questions } = extractQuestionsFromLines(rawLines, stamp);
   return { questions, sourceFormat };
+}
+
+function buildChaptersFromProse(
+  lines: string[],
+  fallbackTitle: string,
+  stamp: number
+): Chapter[] {
+  const cleanLines = lines
+    .map(normalizeWhitespace)
+    .filter((l) => l.length >= 6 && !CLOSING_OR_NOISE_REGEX.test(l) && !HEADER_SKIP_REGEX.test(l));
+
+  if (cleanLines.length === 0) return [];
+
+  const groups: { title: string; points: string[] }[] = [];
+  let current: { title: string; points: string[] } | null = null;
+
+  for (const line of cleanLines) {
+    const isHeading =
+      /^(bab\s*\d+|bagian\s*\d+|topik|materi|\d+\.\s+[A-Z]|[A-Z]\.\s+[A-Z])/i.test(line) ||
+      (line.length >= 8 && line.length <= 70 && !/[.,;!?=]$/.test(line) && line.split(' ').length <= 8);
+
+    if (isHeading && (!current || current.points.length >= 2)) {
+      if (current) groups.push(current);
+      current = { title: stripBulletPrefix(line), points: [] };
+    } else {
+      if (!current) current = { title: fallbackTitle, points: [] };
+      current.points.push(line);
+    }
+  }
+  if (current) groups.push(current);
+
+  return groups.slice(0, 6).map((g, idx) => ({
+    id: `smart-bab-${stamp}-${idx + 1}`,
+    code: `BAB-${String(idx + 1).padStart(2, '0')}`,
+    title: g.title || `${fallbackTitle} (${idx + 1})`,
+    summary: g.points[0]
+      ? g.points[0].length > 140
+        ? `${g.points[0].slice(0, 137)}...`
+        : g.points[0]
+      : `Ringkasan ${g.title}`,
+    blocks: [
+      {
+        type: 'concept',
+        title: 'Poin Materi Utama',
+        content: g.points[0] || g.title,
+        points: g.points.slice(0, 35)
+      }
+    ]
+  }));
+}
+
+export async function parseSmartUploadFile(file: File): Promise<SmartUploadResult> {
+  const lowerName = file.name.toLowerCase();
+  const cleanTitle = cleanFileTitleFromName(file.name);
+  const stamp = Date.now();
+
+  if (lowerName.endsWith('.pdf')) {
+    const inspected = await inspectPdfText(file, false);
+
+    // Scanned / Screenshot / Canva Slide PDF detection
+    if (inspected.avgCharsPerPage < 30) {
+      const images = await renderPdfPagesToImages(file, inspected.pageLines, 16);
+      const slideChapter: Chapter = {
+        id: `smart-slide-${stamp}`,
+        code: 'SLIDE-01',
+        title: cleanTitle,
+        summary: `${images.length} halaman slide gambar & rumus dari file PDF (rumus/matriks tetap tajam).`,
+        blocks: [
+          {
+            type: 'concept',
+            title: `Slide Materi & Latihan (${images.length} Halaman)`,
+            content: 'Klik salah satu slide di bawah untuk memperbesar dan membaca rumus dengan jelas.',
+            images
+          }
+        ]
+      };
+
+      const kisiLine = `${cleanTitle} | Mempelajari materi, rumus, dan latihan pada slide ${cleanTitle} (${images.length} halaman)`;
+      return {
+        title: cleanTitle,
+        kisiLines: [kisiLine],
+        chapters: images.length > 0 ? [slideChapter] : [],
+        questions: [],
+        sourceFormat: 'PDF Slide / Gambar (.pdf)',
+        isImageBasedPdf: true,
+        summaryNote: `PDF terdeteksi berisi ${images.length} halaman slide/gambar rumus (halaman penutup seperti "Terima Kasih" otomatis dilewati). Semua slide langsung masuk ke tab Materi agar rumus tetap utuh!`
+      };
+    }
+
+    const rawLines = inspected.pageLines.flat();
+    const { questions, remainingLines } = extractQuestionsFromLines(rawLines, stamp);
+    const kisiLines = extractConciseTopics(remainingLines, 30);
+    const chapters = buildChaptersFromProse(remainingLines, cleanTitle, stamp);
+
+    return {
+      title: cleanTitle,
+      kisiLines,
+      chapters,
+      questions,
+      sourceFormat: 'PDF Teks (.pdf)',
+      isImageBasedPdf: false,
+      summaryNote: `Otomatis dipisah: ${kisiLines.length} kisi-kisi, ${chapters.length} bab materi, dan ${questions.length} latihan soal.`
+    };
+  }
+
+  if (lowerName.endsWith('.csv') || lowerName.endsWith('.tsv')) {
+    const soalRes = await parseSoalFile(file);
+    if (soalRes.questions.length > 0) {
+      return {
+        title: cleanTitle,
+        kisiLines: [],
+        chapters: [],
+        questions: soalRes.questions,
+        sourceFormat: soalRes.sourceFormat,
+        isImageBasedPdf: false,
+        summaryNote: `Otomatis terdeteksi ${soalRes.questions.length} soal latihan dari tabel CSV.`
+      };
+    }
+    const kisiRes = await parseKisiFile(file);
+    return {
+      title: cleanTitle,
+      kisiLines: kisiRes.lines,
+      chapters: [],
+      questions: [],
+      sourceFormat: kisiRes.sourceFormat,
+      isImageBasedPdf: false,
+      summaryNote: `Otomatis terdeteksi ${kisiRes.lines.length} indikator kisi-kisi dari tabel.`
+    };
+  }
+
+  if (lowerName.endsWith('.docx')) {
+    const { lines: tableKisi, fromTable } = await parseDocxKisi(file);
+    const { rawLines } = await extractRawTextLines(file);
+    const { questions, remainingLines } = extractQuestionsFromLines(rawLines, stamp);
+
+    const kisiLines = fromTable
+      ? tableKisi.slice(0, 35)
+      : extractConciseTopics(remainingLines, 30);
+    const chapters =
+      fromTable && remainingLines.length < 6
+        ? []
+        : buildChaptersFromProse(remainingLines, cleanTitle, stamp);
+
+    return {
+      title: cleanTitle,
+      kisiLines,
+      chapters,
+      questions,
+      sourceFormat: 'Word (.docx)',
+      isImageBasedPdf: false,
+      summaryNote: `Otomatis dipisah: ${kisiLines.length} kisi-kisi, ${chapters.length} bab materi, dan ${questions.length} latihan soal.`
+    };
+  }
+
+  if (lowerName.endsWith('.txt') || lowerName.endsWith('.md')) {
+    const { rawLines, sourceFormat } = await extractRawTextLines(file);
+    const { questions, remainingLines } = extractQuestionsFromLines(rawLines, stamp);
+    const kisiLines = extractConciseTopics(remainingLines, 30);
+    const chapters = buildChaptersFromProse(remainingLines, cleanTitle, stamp);
+
+    return {
+      title: cleanTitle,
+      kisiLines,
+      chapters,
+      questions,
+      sourceFormat,
+      isImageBasedPdf: false,
+      summaryNote: `Otomatis dipisah: ${kisiLines.length} kisi-kisi, ${chapters.length} bab materi, dan ${questions.length} latihan soal.`
+    };
+  }
+
+  throw new Error('Format file belum didukung. Gunakan file PDF, Word (.docx), .txt, atau .csv.');
 }

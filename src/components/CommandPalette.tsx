@@ -112,31 +112,31 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-3 bg-slate-900/40 dark:bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-3 bg-[#23171A]/45 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Pencarian Cepat Command Palette"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#111318] shadow-2xl overflow-hidden"
+        className="w-full max-w-xl rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-100 dark:border-white/10">
-          <Search className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-[#E8DCCB]/80">
+          <Search className="w-4 h-4 text-[#7A1C2A] shrink-0" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={`Cari mapel, bab, atau soal kelas ${selectedClass}...`}
-            className="w-full bg-transparent text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none"
+            className="w-full bg-transparent text-sm text-[#23171A] placeholder:text-[#9A8287] focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup pencarian"
-            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#8A6D72] hover:text-[#23171A]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -144,7 +144,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
         <div className="max-h-80 overflow-y-auto p-2 space-y-1">
           {filtered.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500 dark:text-zinc-400">
+            <div className="py-8 text-center text-xs text-[#7A6469]">
               Tidak ditemukan mapel, bab, atau soal yang cocok.
             </div>
           ) : (
@@ -158,7 +158,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     onOpenSubject(item.slug, item.tab);
                     onClose();
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left hover:bg-[#F7F8FA] dark:hover:bg-[#181B22] transition-colors min-h-[44px]"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left hover:bg-[#FBF6EE] transition-colors min-h-[44px]"
                 >
                   <div
                     className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${pTheme.iconBox}`}
@@ -172,14 +172,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium text-slate-900 dark:text-zinc-100 truncate">
+                    <div className="text-sm font-medium text-[#23171A] truncate">
                       {item.title}
                     </div>
-                    <div className="text-[11px] font-mono-num text-slate-500 dark:text-zinc-400 truncate">
+                    <div className="text-[11px] font-mono-num text-[#7A6469] truncate">
                       {item.subtitle}
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono-num uppercase px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-zinc-400 shrink-0">
+                  <span className="text-[10px] font-mono-num uppercase px-2 py-0.5 rounded-md bg-[#F5EDE0] text-[#5C4449] shrink-0">
                     {item.kind === 'subject' ? 'Mapel' : item.kind === 'chapter' ? 'Bab' : 'Soal'}
                   </span>
                 </button>
@@ -188,10 +188,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           )}
         </div>
 
-        <div className="px-4 py-2 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+        <div className="px-4 py-2 border-t border-[#E8DCCB]/80 flex items-center justify-between text-[11px] text-[#7A6469]">
           <span className="inline-flex items-center gap-1.5">
-            <BookOpen className="w-3.5 h-3.5" />
-            Kelas aktif: <strong className="font-mono-num">{selectedClass}</strong>
+            <BookOpen className="w-3.5 h-3.5 text-[#7A1C2A]" />
+            Kelas aktif: <strong className="font-mono-num text-[#23171A]">{selectedClass}</strong>
           </span>
           <span className="font-mono-num">ESC untuk tutup</span>
         </div>

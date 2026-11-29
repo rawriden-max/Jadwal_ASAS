@@ -14,48 +14,51 @@ export const TipsView: React.FC<TipsViewProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-zinc-50">
+        <div className="font-fantasy text-[11px] font-semibold text-[#C2852A] uppercase tracking-wider mb-1">
+          Panduan Strategis
+        </div>
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#23171A]">
           Tips & Strategi ASAS
         </h1>
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mt-1">
+        <p className="font-novel text-xs sm:text-sm text-[#7A6469] mt-1">
           Panduan taktis siap pakai sebelum dan selama sesi ujian 90 menit.
         </p>
       </div>
 
       {/* 90-minute timeline */}
-      <section className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-5 space-y-3.5">
+      <section className="rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] shadow-[0_2px_12px_rgba(74,14,26,0.04)] p-5 space-y-3.5">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-mono-num font-semibold text-indigo-600 dark:text-indigo-400">
-            <Clock className="w-4 h-4" />
+          <div className="flex items-center gap-2 text-xs font-mono-num font-semibold text-[#7A1C2A]">
+            <Clock className="w-4 h-4 text-[#C2852A]" />
             <span>ALOKASI 90 MENIT / SESI</span>
           </div>
-          <span className="font-mono-num text-[11px] text-slate-500 dark:text-zinc-400">
+          <span className="font-mono-num text-[11px] text-[#7A6469]">
             Target 0 soal kosong
           </span>
         </div>
 
-        <div className="grid grid-cols-4 gap-1.5 h-2.5 rounded-full overflow-hidden bg-slate-100 dark:bg-white/10">
-          <div className="bg-emerald-500" title="0-25m: Soal Cepat" />
-          <div className="col-span-2 bg-indigo-500" title="25-70m: Hitungan & Analisis" />
-          <div className="bg-amber-400" title="70-90m: Ragu-ragu & Audit" />
+        <div className="grid grid-cols-4 gap-1.5 h-2.5 rounded-full overflow-hidden bg-[#F5EDE0]">
+          <div className="bg-[#256B45]" title="0-25m: Soal Cepat" />
+          <div className="col-span-2 bg-[#7A1C2A]" title="25-70m: Hitungan & Analisis" />
+          <div className="bg-[#C2852A]" title="70-90m: Ragu-ragu & Audit" />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono-num">
-          <div className="p-3 rounded-xl bg-[#F7F8FA] dark:bg-[#181B22]">
-            <span className="text-emerald-600 dark:text-emerald-400 font-bold">00-25m</span>
-            <p className="font-sans text-slate-600 dark:text-zinc-300 mt-0.5">
+          <div className="p-3 rounded-xl bg-[#FBF6EE] border border-[#E8DCCB]/70">
+            <span className="text-[#1F5E3B] font-bold">00-25m</span>
+            <p className="font-sans text-[#4A2E33] mt-0.5">
               Konsep langsung & hafalan cepat
             </p>
           </div>
-          <div className="p-3 rounded-xl bg-[#F7F8FA] dark:bg-[#181B22]">
-            <span className="text-indigo-600 dark:text-indigo-400 font-bold">25-70m</span>
-            <p className="font-sans text-slate-600 dark:text-zinc-300 mt-0.5">
+          <div className="p-3 rounded-xl bg-[#FBF6EE] border border-[#E8DCCB]/70">
+            <span className="text-[#7A1C2A] font-bold">25-70m</span>
+            <p className="font-sans text-[#4A2E33] mt-0.5">
               Hitungan rumus & wacana analitis
             </p>
           </div>
-          <div className="p-3 rounded-xl bg-[#F7F8FA] dark:bg-[#181B22]">
-            <span className="text-amber-600 dark:text-amber-400 font-bold">70-90m</span>
-            <p className="font-sans text-slate-600 dark:text-zinc-300 mt-0.5">
+          <div className="p-3 rounded-xl bg-[#FBF6EE] border border-[#E8DCCB]/70">
+            <span className="text-[#9A5B13] font-bold">70-90m</span>
+            <p className="font-sans text-[#4A2E33] mt-0.5">
               Bongkar soal ragu-ragu & cek peta
             </p>
           </div>
@@ -69,21 +72,21 @@ export const TipsView: React.FC<TipsViewProps> = ({
           return (
             <section
               key={section.id}
-              className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-5 flex flex-col gap-4"
+              className="rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] shadow-[0_2px_12px_rgba(74,14,26,0.04)] p-5 flex flex-col gap-4"
             >
-              <div className="space-y-1 border-b border-slate-100 dark:border-white/10 pb-3">
+              <div className="space-y-1 border-b border-[#E8DCCB]/80 pb-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-num text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                  <span className="font-mono-num text-[11px] font-semibold text-[#7A1C2A]">
                     {section.code}
                   </span>
-                  <span className="font-mono-num text-[10px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-zinc-300">
+                  <span className="font-mono-num text-[10px] px-2 py-0.5 rounded-md bg-[#F5EDE0] text-[#5C4449]">
                     {section.badge}
                   </span>
                 </div>
-                <h2 className="font-display text-base font-bold text-slate-900 dark:text-zinc-100">
+                <h2 className="font-display text-base font-bold text-[#23171A]">
                   {section.title}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                <p className="font-novel text-xs text-[#7A6469]">
                   {section.subtitle}
                 </p>
               </div>
@@ -100,26 +103,24 @@ export const TipsView: React.FC<TipsViewProps> = ({
                         aria-pressed={checked}
                         className={`w-full text-left p-3 rounded-xl border transition-colors flex items-start gap-2.5 min-h-[44px] ${
                           checked
-                            ? 'border-indigo-300 bg-indigo-50/70 dark:border-indigo-500/40 dark:bg-indigo-500/15'
-                            : 'border-slate-200/80 dark:border-white/10 bg-[#F7F8FA] dark:bg-[#181B22]/60 hover:border-indigo-300'
+                            ? 'border-[#C97B86] bg-[#F9EAEC]/70'
+                            : 'border-[#E8DCCB] bg-[#FBF6EE] hover:border-[#C2852A]'
                         }`}
                       >
                         {checked ? (
-                          <CheckSquare className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                          <CheckSquare className="w-4 h-4 text-[#7A1C2A] shrink-0 mt-0.5" />
                         ) : (
-                          <Square className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                          <Square className="w-4 h-4 text-[#9A8287] shrink-0 mt-0.5" />
                         )}
                         <div className="space-y-0.5">
                           <div
                             className={`text-xs font-semibold ${
-                              checked
-                                ? 'line-through text-slate-500 dark:text-zinc-400'
-                                : 'text-slate-800 dark:text-zinc-100'
+                              checked ? 'line-through text-[#8A6D72]' : 'text-[#23171A]'
                             }`}
                           >
                             {item.label}
                           </div>
-                          <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
+                          <p className="font-novel text-[11px] text-[#7A6469] leading-relaxed">
                             {item.detail}
                           </p>
                         </div>
@@ -130,13 +131,13 @@ export const TipsView: React.FC<TipsViewProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className="p-3 rounded-xl bg-[#F7F8FA] dark:bg-[#181B22]/60 space-y-1"
+                      className="p-3 rounded-xl bg-[#FBF6EE] border border-[#E8DCCB]/70 space-y-1"
                     >
-                      <div className="flex items-start gap-2 text-xs font-semibold text-slate-800 dark:text-zinc-100">
-                        <Compass className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                      <div className="flex items-start gap-2 text-xs font-semibold text-[#23171A]">
+                        <Compass className="w-3.5 h-3.5 text-[#7A1C2A] shrink-0 mt-0.5" />
                         <span>{item.label}</span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed pl-5">
+                      <p className="font-novel text-[11px] text-[#7A6469] leading-relaxed pl-5">
                         {item.detail}
                       </p>
                     </div>

@@ -84,6 +84,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
   const [activeTab, setActiveTab] = useState<StudyTab>(initialTab);
   const [tipsOpen, setTipsOpen] = useState(false);
   const [noteDismissed, setNoteDismissed] = useState(false);
+  const [zoomedSlide, setZoomedSlide] = useState<string | null>(null);
 
   // Quiz state
   const [quizMode, setQuizMode] = useState<QuizMode>('idle');
@@ -104,7 +105,17 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
     setSelectedAnswers({});
     setExamSubmitted(false);
     setNoteDismissed(false);
+    setZoomedSlide(null);
   }, [subject.slug]);
+
+  useEffect(() => {
+    if (!zoomedSlide) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setZoomedSlide(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoomedSlide]);
 
   useEffect(() => {
     if (quizMode !== 'exam' || examSubmitted) return;
@@ -215,16 +226,16 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
 
   return (
     <div className="space-y-5 pb-20 md:pb-6">
-      {/* Teacher / Class Kisi-Kisi Disclaimer Notification */}
+      {/* Disclaimer Notification */}
       {readiness.hasContent && !noteDismissed && (
         <div
           role="status"
-          className="rounded-2xl border border-amber-200/90 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/10 px-4 py-3 flex items-start justify-between gap-3"
+          className="rounded-2xl border border-[#EBD2A7] bg-[#FDF3E3]/85 px-4 py-3 flex items-start justify-between gap-3"
         >
-          <div className="flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <strong className="font-semibold">Perhatian Perbedaan Kisi-Kisi Guru: </strong>
+          <div className="flex items-start gap-2.5 text-xs text-[#6B400E] leading-relaxed">
+            <AlertCircle className="w-4 h-4 text-[#C2852A] shrink-0 mt-0.5" />
+            <div className="font-novel">
+              <strong className="font-sans font-semibold">Perhatian Perbedaan Kisi-Kisi Guru: </strong>
               <span>{disclaimerText}</span>
             </div>
           </div>
@@ -232,7 +243,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
             type="button"
             onClick={() => setNoteDismissed(true)}
             aria-label="Tutup pemberitahuan sumber kisi-kisi"
-            className="h-7 w-7 rounded-lg inline-flex items-center justify-center text-amber-700/70 hover:text-amber-900 dark:text-amber-300 shrink-0"
+            className="h-7 w-7 rounded-lg inline-flex items-center justify-center text-[#8F5310]/70 hover:text-[#6B400E] shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -240,12 +251,12 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
       )}
 
       {/* Header Card */}
-      <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 sm:p-6 space-y-4">
+      <div className="rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] shadow-[0_2px_12px_rgba(74,14,26,0.04)] p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={onBack}
-            className="min-h-[40px] px-3.5 rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#F7F8FA] dark:bg-[#181B22] hover:border-indigo-300 text-xs font-semibold text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5"
+            className="min-h-[40px] px-3.5 rounded-xl border border-[#E8DCCB] bg-[#FBF6EE] hover:border-[#7A1C2A] text-xs font-semibold text-[#4A2E33] inline-flex items-center gap-1.5"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Kembali</span>
@@ -258,8 +269,8 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
               aria-pressed={pinned}
               className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                 pinned
-                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-300'
-                  : 'border-slate-200/80 dark:border-white/10 bg-[#F7F8FA] dark:bg-[#181B22] text-slate-600 dark:text-zinc-300'
+                  ? 'border-[#C97B86] bg-[#F9EAEC] text-[#7A1C2A]'
+                  : 'border-[#E8DCCB] bg-[#FBF6EE] text-[#5C4449]'
               }`}
             >
               <Pin className="w-3.5 h-3.5" fill={pinned ? 'currentColor' : 'none'} />
@@ -272,8 +283,8 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
               aria-pressed={bookmarked}
               className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                 bookmarked
-                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-300'
-                  : 'border-slate-200/80 dark:border-white/10 bg-[#F7F8FA] dark:bg-[#181B22] text-slate-600 dark:text-zinc-300'
+                  ? 'border-[#C97B86] bg-[#F9EAEC] text-[#7A1C2A]'
+                  : 'border-[#E8DCCB] bg-[#FBF6EE] text-[#5C4449]'
               }`}
             >
               <Bookmark className="w-3.5 h-3.5" fill={bookmarked ? 'currentColor' : 'none'} />
@@ -283,9 +294,9 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenImportModal(subject.slug)}
-              className="min-h-[40px] px-3 rounded-xl border border-slate-200/80 bg-[#F7F8FA] hover:border-indigo-300 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+              className="min-h-[40px] px-3 rounded-xl border border-[#E8DCCB] bg-[#FBF6EE] hover:border-[#7A1C2A] text-xs font-semibold text-[#4A2E33] inline-flex items-center gap-1.5"
             >
-              <FilePlus2 className="w-3.5 h-3.5 text-indigo-600" />
+              <FilePlus2 className="w-3.5 h-3.5 text-[#7A1C2A]" />
               <span>Bagikan / Impor</span>
             </button>
           </div>
@@ -299,10 +310,10 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
               <SubjectIcon name={subject.iconName} className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-zinc-50">
+              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#23171A]">
                 {subject.name}
               </h1>
-              <div className="flex flex-wrap items-center gap-2 mt-1 text-xs font-mono-num text-slate-500 dark:text-zinc-400">
+              <div className="flex flex-wrap items-center gap-2 mt-1 text-xs font-mono-num text-[#7A6469]">
                 {session && (
                   <span>
                     {session.dayLabel} · {session.startTime} - {session.endTime} WIB
@@ -315,16 +326,16 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
           {readiness.totalKisi > 0 && (
             <div className="sm:w-56 space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-500 dark:text-zinc-400">
+                <span className="text-[#7A6469]">
                   Kesiapan ({readiness.checkedCount}/{readiness.totalKisi})
                 </span>
-                <span className="font-mono-num font-bold text-indigo-600 dark:text-indigo-400">
+                <span className="font-mono-num font-bold text-[#7A1C2A]">
                   {readiness.percent}%
                 </span>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+              <div className="w-full h-2 rounded-full bg-[#F5EDE0] overflow-hidden">
                 <div
-                  className="h-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-300"
+                  className="h-full bg-[#7A1C2A] transition-all duration-300"
                   style={{ width: `${readiness.percent}%` }}
                 />
               </div>
@@ -333,28 +344,28 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
         </div>
 
         {/* Quick Tips Collapsible */}
-        <div className="rounded-xl bg-[#F7F8FA] dark:bg-[#181B22]/70 overflow-hidden">
+        <div className="rounded-xl bg-[#FBF6EE] border border-[#E8DCCB]/70 overflow-hidden">
           <button
             type="button"
             onClick={() => setTipsOpen((o) => !o)}
             aria-expanded={tipsOpen}
-            className="w-full min-h-[44px] px-4 py-2 flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-zinc-200"
+            className="w-full min-h-[44px] px-4 py-2 flex items-center justify-between text-xs font-semibold text-[#4A2E33]"
           >
             <span className="inline-flex items-center gap-2">
-              <Lightbulb className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <Lightbulb className="w-4 h-4 text-[#C2852A]" />
               <span>Quick Tips Mapel Ini ({subject.tips.length})</span>
             </span>
             {tipsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
 
           {tipsOpen && (
-            <div className="px-4 pb-3.5 pt-1 border-t border-slate-200/60 dark:border-white/10">
+            <div className="px-4 pb-3.5 pt-2 border-t border-[#E8DCCB]/70">
               {subject.tips.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                <p className="font-novel text-xs text-[#7A6469]">
                   Belum ada tips spesifik untuk mapel ini. Gunakan panduan umum di tab Tips ASAS.
                 </p>
               ) : (
-                <ul className="space-y-1.5 text-xs text-slate-700 dark:text-zinc-300 list-disc pl-4">
+                <ul className="font-novel space-y-1.5 text-xs text-[#4A2E33] list-disc pl-4">
                   {subject.tips.map((tip, idx) => (
                     <li key={idx}>
                       <MathRenderer text={tip} />
@@ -368,15 +379,15 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
       </div>
 
       {/* Sumber Kisi-Kisi & Materi (Contributor / Class Pack Switcher) */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-3">
+      <div className="rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] shadow-[0_2px_12px_rgba(74,14,26,0.04)] p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-indigo-600 shrink-0" />
+            <UserCheck className="w-4 h-4 text-[#7A1C2A] shrink-0" />
             <div>
-              <h2 className="font-display text-sm font-bold text-slate-900">
+              <h2 className="font-display text-sm font-bold text-[#23171A]">
                 Sumber Kisi-Kisi & Materi ({packs.length})
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#7A6469]">
                 Pilih versi kisi-kisi atau catatan yang cocok dengan kelas {selectedClass} atau PJ mapelmu.
               </p>
             </div>
@@ -389,10 +400,10 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                 onClick={onRefreshCommunity}
                 disabled={loadingCommunity}
                 aria-label="Muat ulang sumber online"
-                className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-[#F7F8FA] hover:border-indigo-300 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
+                className="min-h-[36px] px-2.5 rounded-xl border border-[#E8DCCB] bg-[#FBF6EE] hover:border-[#7A1C2A] text-[#4A2E33] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 text-indigo-600 ${loadingCommunity ? 'animate-spin' : ''}`}
+                  className={`w-3.5 h-3.5 text-[#7A1C2A] ${loadingCommunity ? 'animate-spin' : ''}`}
                 />
                 <span className="hidden sm:inline">Muat Ulang</span>
               </button>
@@ -400,7 +411,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenImportModal(subject.slug)}
-              className="min-h-[36px] px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[36px] px-3 rounded-xl bg-[#F9EAEC] hover:bg-[#F2D5DA] text-[#7A1C2A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
               <FilePlus2 className="w-3.5 h-3.5" />
               <span>+ Bagikan Kisi-Kisi / Materi</span>
@@ -409,14 +420,14 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
         </div>
 
         {communityError && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+          <div className="rounded-xl border border-[#E4B8BF] bg-[#F9EAEC] px-3 py-2 text-xs text-[#7A1C2A]">
             Gagal sinkronisasi online: {communityError}
           </div>
         )}
 
         {packs.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-[#F7F8FA] px-3.5 py-2.5 text-xs text-slate-500">
-            Belum ada kontribusi sumber untuk mapel ini. Klik tombol <strong>+ Bagikan Kisi-Kisi / Materi</strong> di atas untuk mengisi lewat form biasa atau link teman.
+          <div className="rounded-xl border border-dashed border-[#D6C4AF] bg-[#FBF6EE] px-3.5 py-2.5 text-xs text-[#7A6469]">
+            Belum ada kontribusi sumber untuk mapel ini. Klik tombol <strong>+ Bagikan Kisi-Kisi / Materi</strong> di atas untuk upload file atau mengisi lewat form.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -427,8 +438,8 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                 pack.origin === 'builtin'
                   ? 'Bawaan'
                   : pack.origin === 'community'
-                  ? 'Komunitas'
-                  : 'Lokal';
+                    ? 'Komunitas'
+                    : 'Lokal';
 
               return (
                 <div
@@ -445,13 +456,13 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                   aria-pressed={isSelected}
                   className={`group cursor-pointer rounded-xl border p-3 text-left transition-all flex flex-col justify-between gap-2 ${
                     isSelected
-                      ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500/20'
-                      : 'border-slate-200/80 bg-[#F7F8FA]/70 hover:border-indigo-300 hover:bg-white'
+                      ? 'border-[#7A1C2A] bg-[#F9EAEC]/70 ring-1 ring-[#7A1C2A]/20'
+                      : 'border-[#E8DCCB] bg-[#FBF6EE]/75 hover:border-[#C2852A] hover:bg-[#FFFDF9]'
                   }`}
                 >
                   <div className="space-y-1">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900 line-clamp-1">
+                      <span className="text-xs font-bold text-[#23171A] line-clamp-1">
                         {pack.authorName}
                         {pack.classId ? ` · ${pack.classId === 'ALL' ? 'Semua Kelas' : pack.classId}` : ''}
                       </span>
@@ -459,11 +470,11 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                         <span
                           className={`text-[10px] font-mono-num font-semibold px-1.5 py-0.5 rounded ${
                             pack.origin === 'community'
-                              ? 'bg-sky-100 text-sky-700'
+                              ? 'bg-[#FDF3E3] text-[#9A5B13]'
                               : pack.origin === 'builtin'
-                              ? 'bg-slate-200/80 text-slate-700'
-                              : 'bg-indigo-100 text-indigo-700'
-                          }`}
+                              ? 'bg-[#F5EDE0] text-[#5C4449]'
+                              : 'bg-[#F9EAEC] text-[#7A1C2A]'
+                            }`}
                         >
                           {originLabel}
                         </span>
@@ -475,7 +486,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                               onDeleteLocalPack(subject.slug, pack.id);
                             }}
                             aria-label={`Hapus paket ${pack.title}`}
-                            className="h-5 w-5 rounded inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                            className="h-5 w-5 rounded inline-flex items-center justify-center text-[#8A6D72] hover:text-[#7A1C2A] hover:bg-[#F9EAEC]"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -483,28 +494,28 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="text-[11px] font-medium text-slate-700 line-clamp-1">
+                    <div className="text-[11px] font-medium text-[#4A2E33] line-clamp-1">
                       {pack.title}
                     </div>
 
                     {pack.roleNote && (
-                      <div className="text-[11px] text-slate-500 line-clamp-1">
+                      <div className="text-[11px] text-[#7A6469] line-clamp-1">
                         {pack.roleNote}
                       </div>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-200/60">
-                    <span className="font-mono-num text-[10px] text-slate-500">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[#E8DCCB]/70">
+                    <span className="font-mono-num text-[10px] text-[#7A6469]">
                       {pack.kisiKisi.length} kisi · {pack.chapters.length} bab · {pack.quizzes.length} soal
                     </span>
                     {isClassMatch && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#EBF4EE] text-[#1F5E3B]">
                         Cocok {selectedClass}
                       </span>
                     )}
                     {pack.classId === 'ALL' && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F5EDE0] text-[#5C4449]">
                         Semua Kelas
                       </span>
                     )}
@@ -520,15 +531,15 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                 aria-pressed={activePackId === 'all'}
                 className={`rounded-xl border p-3 text-left transition-all flex flex-col justify-between gap-2 ${
                   activePackId === 'all'
-                    ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500/20'
-                    : 'border-dashed border-slate-300 bg-white hover:border-indigo-300'
+                    ? 'border-[#7A1C2A] bg-[#F9EAEC]/70 ring-1 ring-[#7A1C2A]/20'
+                    : 'border-dashed border-[#D6C4AF] bg-[#FFFDF9] hover:border-[#7A1C2A]'
                 }`}
               >
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                  <Layers className="w-3.5 h-3.5 text-indigo-600" />
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#23171A]">
+                  <Layers className="w-3.5 h-3.5 text-[#7A1C2A]" />
                   <span>Gabung Semua Sumber</span>
                 </div>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-[#7A6469]">
                   Tampilkan seluruh kisi-kisi, bab, dan soal dari {packs.length} sumber sekaligus.
                 </p>
               </button>
@@ -541,7 +552,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
       <div
         role="tablist"
         aria-label="Tab Ruang Belajar"
-        className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318]"
+        className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9]"
       >
         {(
           [
@@ -559,16 +570,14 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
               aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
               className={`relative min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
-                active
-                  ? 'text-white'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100'
+                active ? 'text-[#FFFDF9]' : 'text-[#6A5257] hover:text-[#23171A]'
               }`}
             >
               {active && (
                 <motion.span
                   layoutId="study-hub-tab"
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-slate-900 dark:bg-indigo-600"
+                  className="absolute inset-0 rounded-xl bg-[#4A0E1A]"
                 />
               )}
               <span className="relative z-10">{tab.label}</span>
@@ -583,7 +592,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
           {subject.kisiKisi.length === 0 ? (
             <EmptySubjectState
               title="Kisi-kisi & materi belum ditambahkan"
-              description={`Belum ada indikator kisi-kisi resmi untuk ${subject.name}. Kirim kisi-kisi atau gunakan fitur Impor JSON untuk menambahkannya.`}
+              description={`Belum ada indikator kisi-kisi resmi untuk ${subject.name}. Upload file kisi-kisi atau gunakan Form Biasa untuk menambahkannya.`}
               onOpenImport={() => onOpenImportModal(subject.slug)}
             />
           ) : (
@@ -597,31 +606,29 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                   aria-pressed={checked}
                   className={`w-full text-left rounded-2xl border p-4 flex items-start gap-3 transition-colors min-h-[56px] ${
                     checked
-                      ? 'border-indigo-300 bg-indigo-50/70 dark:border-indigo-500/40 dark:bg-indigo-500/10'
-                      : 'border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] hover:border-indigo-300'
+                      ? 'border-[#C97B86] bg-[#F9EAEC]/70'
+                      : 'border-[#E8DCCB] bg-[#FFFDF9] hover:border-[#C2852A]'
                   }`}
                 >
                   {checked ? (
-                    <CheckSquare className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                    <CheckSquare className="w-5 h-5 text-[#7A1C2A] shrink-0 mt-0.5" />
                   ) : (
-                    <Square className="w-5 h-5 text-slate-400 shrink-0 mt-0.5" />
+                    <Square className="w-5 h-5 text-[#9A8287] shrink-0 mt-0.5" />
                   )}
                   <div className="space-y-1 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono-num text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-indigo-600 dark:text-indigo-300">
+                      <span className="font-mono-num text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#F5EDE0] text-[#7A1C2A]">
                         {item.code}
                       </span>
                       <span
                         className={`text-sm font-semibold ${
-                          checked
-                            ? 'line-through text-slate-500 dark:text-zinc-400'
-                            : 'text-slate-900 dark:text-zinc-100'
+                          checked ? 'line-through text-[#8A6D72]' : 'text-[#23171A]'
                         }`}
                       >
                         {item.topic}
                       </span>
                     </div>
-                    <div className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
+                    <div className="font-novel text-xs sm:text-sm text-[#5C4449] leading-relaxed">
                       <MathRenderer text={item.indicator} />
                     </div>
                   </div>
@@ -632,29 +639,29 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
         </section>
       )}
 
-      {/* TAB 2: RINGKASAN MATERI */}
+      {/* TAB 2: RINGKASAN MATERI (TERM & SLIDE GAMBAR PDF) */}
       {activeTab === 'materi' && (
         <section className="space-y-5">
           {subject.chapters.length === 0 ? (
             <EmptySubjectState
               title="Kisi-kisi & materi belum ditambahkan"
-              description={`Ringkasan materi per bab untuk ${subject.name} masih kosong. Anda dapat menempel JSON materi atau menunggu pembaruan berikutnya.`}
+              description={`Ringkasan materi per bab untuk ${subject.name} masih kosong. Kamu bisa mengunggah file PDF/Word atau slide gambar langsung.`}
               onOpenImport={() => onOpenImportModal(subject.slug)}
             />
           ) : (
             subject.chapters.map((ch) => (
               <article
                 key={ch.id}
-                className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 sm:p-6 space-y-5"
+                className="rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] shadow-[0_2px_12px_rgba(74,14,26,0.04)] p-4 sm:p-6 space-y-5"
               >
-                <div className="space-y-1.5 border-b border-slate-100 dark:border-white/10 pb-4">
-                  <span className="font-mono-num text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                <div className="space-y-1.5 border-b border-[#E8DCCB]/80 pb-4">
+                  <span className="font-mono-num text-xs font-bold text-[#7A1C2A]">
                     {ch.code}
                   </span>
-                  <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-zinc-50">
+                  <h2 className="font-display text-lg sm:text-xl font-bold text-[#23171A]">
                     {ch.title}
                   </h2>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400">
+                  <p className="font-novel text-xs sm:text-sm text-[#7A6469]">
                     {ch.summary}
                   </p>
                 </div>
@@ -663,41 +670,65 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                   {ch.blocks.map((block, bIdx) => (
                     <div
                       key={bIdx}
-                      className={`rounded-2xl p-4 sm:p-5 space-y-2.5 ${
+                      className={`rounded-2xl p-4 sm:p-5 space-y-3 ${
                         block.type === 'formula'
-                          ? 'border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-500/5'
+                          ? 'border border-[#E4B8BF] bg-[#F9EAEC]/50'
                           : block.type === 'example'
-                          ? 'border border-amber-200/80 dark:border-amber-500/30 bg-amber-50/50 dark:bg-amber-500/5'
-                          : 'bg-[#F7F8FA] dark:bg-[#181B22]/70'
-                      }`}
+                          ? 'border border-[#EBD2A7] bg-[#FDF3E3]/60'
+                          : 'bg-[#FBF6EE] border border-[#E8DCCB]/70'
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-zinc-100">
+                        <h3 className="font-display text-sm sm:text-base font-bold text-[#23171A]">
                           {block.title}
                         </h3>
-                        <span className="font-mono-num text-[10px] uppercase px-2 py-0.5 rounded-md bg-white dark:bg-white/10 text-slate-600 dark:text-zinc-300 border border-slate-200/60 dark:border-white/10">
+                        <span className="font-mono-num text-[10px] uppercase px-2 py-0.5 rounded-md bg-[#FFFDF9] text-[#5C4449] border border-[#E8DCCB]">
                           {block.type === 'concept'
                             ? 'Konsep Inti'
                             : block.type === 'cause-effect'
-                            ? 'Sebab-Akibat'
-                            : block.type === 'formula'
-                            ? 'Rumus KaTeX'
-                            : 'Contoh Soal'}
+                              ? 'Sebab-Akibat'
+                              : block.type === 'formula'
+                                ? 'Rumus KaTeX'
+                                : 'Contoh Soal'}
                         </span>
                       </div>
 
-                      <div className="text-xs sm:text-sm text-slate-700 dark:text-zinc-300 leading-relaxed">
+                      <div className="font-novel text-xs sm:text-sm text-[#3E272B] leading-relaxed">
                         <MathRenderer text={block.content} />
                       </div>
 
                       {block.formula && (
-                        <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#09090B] px-3 py-2">
+                        <div className="rounded-xl border border-[#E8DCCB] bg-[#FFFDF9] px-3 py-2">
                           <MathRenderer text="" displayFormula={block.formula} />
                         </div>
                       )}
 
+                      {block.images && block.images.length > 0 && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                          {block.images.map((imgSrc, imgIdx) => (
+                            <div
+                              key={imgIdx}
+                              onClick={() => setZoomedSlide(imgSrc)}
+                              className="group cursor-zoom-in rounded-xl border border-[#E8DCCB] bg-white overflow-hidden shadow-sm hover:border-[#7A1C2A] transition-colors"
+                            >
+                              <div className="px-3 py-1.5 bg-[#F5EDE0]/80 border-b border-[#E8DCCB] flex items-center justify-between text-[11px] font-mono-num text-[#4A2E33]">
+                                <span>Slide {imgIdx + 1}</span>
+                                <span className="text-[#7A1C2A] group-hover:underline">
+                                  Klik perbesar
+                                </span>
+                              </div>
+                              <img
+                                src={imgSrc}
+                                alt={`Slide ${imgIdx + 1} ${ch.title}`}
+                                className="w-full h-auto object-contain bg-white"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
                       {block.points && block.points.length > 0 && (
-                        <ul className="space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-zinc-300 list-disc pl-5">
+                        <ul className="font-novel space-y-1.5 text-xs sm:text-sm text-[#3E272B] list-disc pl-5">
                           {block.points.map((pt, pIdx) => (
                             <li key={pIdx}>
                               <MathRenderer text={pt} />
@@ -707,8 +738,8 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                       )}
 
                       {block.answer && (
-                        <div className="pt-2 border-t border-amber-200/60 dark:border-white/10 text-xs sm:text-sm text-indigo-700 dark:text-indigo-300">
-                          <strong>Pembahasan: </strong>
+                        <div className="pt-2 border-t border-[#EBD2A7]/70 font-novel text-xs sm:text-sm text-[#7A1C2A]">
+                          <strong className="font-sans">Pembahasan: </strong>
                           <MathRenderer text={block.answer} />
                         </div>
                       )}
@@ -727,73 +758,73 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
           {subject.quizzes.length === 0 ? (
             <EmptySubjectState
               title="Kisi-kisi & materi belum ditambahkan"
-              description={`Belum ada soal latihan untuk ${subject.name}. Impor file JSON soal atau buka link Share Quiz dari teman.`}
+              description={`Belum ada soal latihan untuk ${subject.name}. Upload file soal atau buka link Share Quiz dari teman.`}
               onOpenImport={() => onOpenImportModal(subject.slug)}
             />
           ) : quizMode === 'idle' ? (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-5 flex flex-col justify-between gap-4">
+                <div className="rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] shadow-[0_2px_12px_rgba(74,14,26,0.04)] p-5 flex flex-col justify-between gap-4">
                   <div className="space-y-1.5">
-                    <span className="font-mono-num text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                    <span className="font-mono-num text-[11px] font-semibold text-[#7A1C2A]">
                       MODE LATIHAN
                     </span>
-                    <h2 className="font-display text-lg font-bold text-slate-900 dark:text-zinc-100">
+                    <h2 className="font-display text-lg font-bold text-[#23171A]">
                       Pembahasan Langsung & Poin
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    <p className="font-novel text-xs text-[#7A6469]">
                       Tanpa timer. Mendukung soal Pilihan Ganda dan Benar/Salah dengan poin per soal serta pembahasan KaTeX.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => startQuiz('practice')}
-                    className="w-full min-h-[44px] rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                    className="w-full min-h-[44px] rounded-xl bg-[#4A0E1A] hover:bg-[#7A1C2A] text-[#FFFDF9] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
                   >
                     <Play className="w-4 h-4" />
                     <span>Mulai Mode Latihan ({subject.quizzes.length} Soal)</span>
                   </button>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-5 flex flex-col justify-between gap-4">
+                <div className="rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] shadow-[0_2px_12px_rgba(74,14,26,0.04)] p-5 flex flex-col justify-between gap-4">
                   <div className="space-y-1.5">
-                    <span className="font-mono-num text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                    <span className="font-mono-num text-[11px] font-semibold text-[#C2852A]">
                       MODE UJIAN
                     </span>
-                    <h2 className="font-display text-lg font-bold text-slate-900 dark:text-zinc-100">
+                    <h2 className="font-display text-lg font-bold text-[#23171A]">
                       Simulasi Timer & Skor Akhir
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    <p className="font-novel text-xs text-[#7A6469]">
                       Hitung mundur ({formatTimer(Math.max(120, subject.quizzes.length * 90))}) lengkap dengan perolehan poin dan review kesalahan.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => startQuiz('exam')}
-                    className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-white/15 bg-[#F7F8FA] dark:bg-[#181B22] hover:border-indigo-400 text-xs font-semibold text-slate-800 dark:text-zinc-100 inline-flex items-center justify-center gap-2 transition-colors"
+                    className="w-full min-h-[44px] rounded-xl border border-[#E8DCCB] bg-[#FBF6EE] hover:border-[#C2852A] text-xs font-semibold text-[#23171A] inline-flex items-center justify-center gap-2 transition-colors"
                   >
-                    <Clock className="w-4 h-4 text-amber-500" />
+                    <Clock className="w-4 h-4 text-[#C2852A]" />
                     <span>Mulai Simulasi Ujian</span>
                   </button>
                 </div>
               </div>
 
               {subjectHistory.length > 0 && (
-                <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] p-4 space-y-2.5">
-                  <h3 className="font-display text-sm font-bold text-slate-900 dark:text-zinc-100">
+                <div className="rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] p-4 space-y-2.5">
+                  <h3 className="font-display text-sm font-bold text-[#23171A]">
                     Riwayat Skor Terakhir
                   </h3>
                   <div className="space-y-1.5">
                     {subjectHistory.map((h) => (
                       <div
                         key={h.id}
-                        className="flex items-center justify-between text-xs px-3 py-2.5 rounded-xl bg-[#F7F8FA] dark:bg-[#181B22]"
+                        className="flex items-center justify-between text-xs px-3 py-2.5 rounded-xl bg-[#FBF6EE]"
                       >
-                        <span className="font-mono-num text-slate-600 dark:text-zinc-300">
+                        <span className="font-mono-num text-[#5C4449]">
                           {h.mode === 'exam' ? 'UJIAN' : 'LATIHAN'} · {h.correctCount}/{h.totalCount} benar
                           {h.earnedPoints !== undefined ? ` (${h.earnedPoints}/${h.maxPoints} poin)` : ''}
                         </span>
-                        <span className="font-mono-num font-bold text-indigo-600 dark:text-indigo-400">
+                        <span className="font-mono-num font-bold text-[#7A1C2A]">
                           Skor {h.score}
                         </span>
                       </div>
@@ -815,15 +846,15 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                     ? Math.round((liveQuizPoints.earned / liveQuizPoints.max) * 100)
                     : 0;
                 return (
-                  <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                      <span className="font-mono-num text-xs text-indigo-600 dark:text-indigo-400">
+                      <span className="font-mono-num text-xs text-[#7A1C2A]">
                         HASIL SIMULASI
                       </span>
-                      <h3 className="font-display text-2xl font-bold text-slate-900 dark:text-zinc-50 mt-0.5">
+                      <h3 className="font-display text-2xl font-bold text-[#23171A] mt-0.5">
                         Skor Akhir: {score} / 100
                       </h3>
-                      <p className="font-mono-num text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                      <p className="font-mono-num text-xs text-[#7A6469] mt-1">
                         {correct}/{total} benar · {liveQuizPoints.earned} dari {liveQuizPoints.max} poin
                       </p>
                     </div>
@@ -831,7 +862,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                       <button
                         type="button"
                         onClick={() => startQuiz(quizMode === 'exam' ? 'exam' : 'practice')}
-                        className="min-h-[44px] px-4 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                        className="min-h-[44px] px-4 rounded-xl bg-[#4A0E1A] hover:bg-[#7A1C2A] text-[#FFFDF9] text-xs font-semibold inline-flex items-center gap-1.5"
                       >
                         <RotateCcw className="w-4 h-4" />
                         <span>Ulangi</span>
@@ -839,7 +870,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setQuizMode('idle')}
-                        className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-zinc-200"
+                        className="min-h-[44px] px-4 rounded-xl border border-[#E8DCCB] text-xs font-semibold text-[#4A2E33]"
                       >
                         Menu Kuis
                       </button>
@@ -856,15 +887,15 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                   return (
                     <div
                       key={q.id}
-                      className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] p-4 space-y-2.5"
+                      className="rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] p-4 space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono-num text-xs font-bold text-slate-500 dark:text-zinc-400">
+                        <span className="font-mono-num text-xs font-bold text-[#7A6469]">
                           SOAL #{idx + 1} · {q.type === 'tf' ? 'BENAR/SALAH' : 'PILIHAN GANDA'}
                         </span>
                         <span
                           className={`inline-flex items-center gap-1 font-mono-num text-xs font-semibold ${
-                            isCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'
+                            isCorrect ? 'text-[#1F5E3B]' : 'text-[#7A1C2A]'
                           }`}
                         >
                           {isCorrect ? (
@@ -876,25 +907,25 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                         </span>
                       </div>
 
-                      <div className="text-sm font-medium text-slate-900 dark:text-zinc-100">
+                      <div className="font-novel text-sm font-medium text-[#23171A]">
                         <MathRenderer text={q.question} />
                       </div>
 
                       <div className="text-xs space-y-1 pt-1">
-                        <div className="text-emerald-600 dark:text-emerald-400">
+                        <div className="text-[#1F5E3B]">
                           <strong>
                             Kunci{q.type === 'tf' ? '' : ` (${String.fromCharCode(65 + q.correctIndex)})`}:{' '}
                           </strong>
                           <MathRenderer text={q.options[q.correctIndex]} />
                         </div>
                         {chosen !== undefined && chosen !== q.correctIndex && (
-                          <div className="text-rose-500">
+                          <div className="text-[#7A1C2A]">
                             <strong>Pilihanmu: </strong>
                             <MathRenderer text={q.options[chosen]} />
                           </div>
                         )}
-                        <div className="text-slate-600 dark:text-zinc-400 pt-1">
-                          <strong>Pembahasan: </strong>
+                        <div className="font-novel text-[#5C4449] pt-1">
+                          <strong className="font-sans">Pembahasan: </strong>
                           <MathRenderer text={q.explanation} />
                         </div>
                       </div>
@@ -907,19 +938,19 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
             /* Active Quiz Runner */
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
               <div className="lg:col-span-3 space-y-4">
-                <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] p-4 sm:p-6 space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-white/10 pb-3">
+                <div className="rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] p-4 sm:p-6 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8DCCB]/80 pb-3">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-num text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
+                      <span className="font-mono-num text-xs font-bold px-2.5 py-1 rounded-lg bg-[#F9EAEC] text-[#7A1C2A]">
                         SOAL {currentIdx + 1} / {subject.quizzes.length}
                       </span>
                       {currentQuestion.type === 'tf' && (
-                        <span className="font-mono-num text-[11px] font-semibold px-2 py-0.5 rounded-md bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300">
+                        <span className="font-mono-num text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F3ECF8] text-[#5B2E7A]">
                           BENAR / SALAH
                         </span>
                       )}
                       {currentQuestion.kisiCode && (
-                        <span className="font-mono-num text-[11px] text-slate-400">
+                        <span className="font-mono-num text-[11px] text-[#8A6D72]">
                           {currentQuestion.kisiCode}
                         </span>
                       )}
@@ -927,35 +958,32 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
 
                     <div className="flex items-center gap-2.5">
                       {quizMode === 'practice' && (
-                        <span className="font-mono-num text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                        <span className="font-mono-num text-xs font-bold px-2.5 py-1 rounded-lg bg-[#EBF4EE] text-[#1F5E3B]">
                           Poin: {liveQuizPoints.earned}/{liveQuizPoints.max}
                         </span>
                       )}
                       {quizMode === 'exam' && (
-                        <span className="font-mono-num text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300">
+                        <span className="font-mono-num text-xs font-bold px-2.5 py-1 rounded-lg bg-[#FDF3E3] text-[#9A5B13]">
                           {formatTimer(examSecondsLeft)}
                         </span>
                       )}
                       <button
                         type="button"
                         onClick={() => setQuizMode('idle')}
-                        className="text-xs text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-100 underline"
+                        className="text-xs text-[#7A6469] hover:text-[#23171A] underline"
                       >
                         Keluar
                       </button>
                     </div>
                   </div>
 
-                  <div className="text-sm sm:text-base font-medium text-slate-900 dark:text-zinc-100 leading-relaxed">
+                  <div className="font-novel text-sm sm:text-base font-medium text-[#23171A] leading-relaxed">
                     <MathRenderer text={currentQuestion.question} />
                   </div>
 
-                  {/* Options: 2-col pill buttons for Benar/Salah, stacked cards for MCQ */}
                   <div
                     className={
-                      currentQuestion.type === 'tf'
-                        ? 'grid grid-cols-2 gap-3'
-                        : 'space-y-2.5'
+                      currentQuestion.type === 'tf' ? 'grid grid-cols-2 gap-3' : 'space-y-2.5'
                     }
                   >
                     {currentQuestion.options.map((opt, optIdx) => {
@@ -964,16 +992,15 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                       const showFeedback = quizMode === 'practice' && chosen !== undefined;
                       const isCorrectOpt = optIdx === currentQuestion.correctIndex;
 
-                      let styleCls =
-                        'border-slate-200/80 dark:border-white/10 bg-[#F7F8FA] dark:bg-[#181B22]/70 hover:border-indigo-300';
+                      let styleCls = 'border-[#E8DCCB] bg-[#FBF6EE] hover:border-[#C2852A]';
                       if (showFeedback) {
                         if (isCorrectOpt) {
-                          styleCls = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/15';
+                          styleCls = 'border-[#256B45] bg-[#EBF4EE]';
                         } else if (isChosen) {
-                          styleCls = 'border-rose-500 bg-rose-50 dark:bg-rose-500/15';
+                          styleCls = 'border-[#7A1C2A] bg-[#F9EAEC]';
                         }
                       } else if (isChosen) {
-                        styleCls = 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/15';
+                        styleCls = 'border-[#7A1C2A] bg-[#F9EAEC]';
                       }
 
                       if (currentQuestion.type === 'tf') {
@@ -996,10 +1023,10 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                           onClick={() => handleSelectOption(optIdx)}
                           className={`w-full text-left min-h-[48px] px-3.5 py-3 rounded-xl border flex items-start gap-3 transition-colors ${styleCls}`}
                         >
-                          <span className="font-mono-num text-xs font-bold w-7 h-7 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#09090B] flex items-center justify-center shrink-0">
+                          <span className="font-mono-num text-xs font-bold w-7 h-7 rounded-lg border border-[#E8DCCB] bg-[#FFFDF9] flex items-center justify-center shrink-0 text-[#4A0E1A]">
                             {String.fromCharCode(65 + optIdx)}
                           </span>
-                          <span className="text-xs sm:text-sm text-slate-800 dark:text-zinc-100 leading-relaxed pt-0.5">
+                          <span className="font-novel text-xs sm:text-sm text-[#23171A] leading-relaxed pt-0.5">
                             <MathRenderer text={opt} />
                           </span>
                         </button>
@@ -1008,8 +1035,8 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                   </div>
 
                   {quizMode === 'practice' && selectedAnswers[currentIdx] !== undefined && (
-                    <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/10 p-4 space-y-1">
-                      <div className="flex items-center justify-between font-mono-num text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                    <div className="rounded-xl border border-[#E4B8BF] bg-[#F9EAEC]/55 p-4 space-y-1">
+                      <div className="flex items-center justify-between font-mono-num text-xs font-bold text-[#7A1C2A]">
                         <span>PEMBAHASAN</span>
                         <span>
                           {selectedAnswers[currentIdx] === currentQuestion.correctIndex
@@ -1017,19 +1044,19 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                             : '0 poin'}
                         </span>
                       </div>
-                      <div className="text-xs sm:text-sm text-slate-800 dark:text-zinc-200 leading-relaxed">
+                      <div className="font-novel text-xs sm:text-sm text-[#3E272B] leading-relaxed">
                         <MathRenderer text={currentQuestion.explanation} />
                       </div>
                     </div>
                   )}
 
                   {/* Desktop Footer Navigation */}
-                  <div className="hidden md:flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10">
+                  <div className="hidden md:flex items-center justify-between pt-2 border-t border-[#E8DCCB]/80">
                     <button
                       type="button"
                       disabled={currentIdx === 0}
                       onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                      className="min-h-[42px] px-4 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5"
+                      className="min-h-[42px] px-4 rounded-xl border border-[#E8DCCB] text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5"
                     >
                       <ChevronLeft className="w-4 h-4" />
                       <span>Sebelumnya</span>
@@ -1040,7 +1067,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setCurrentIdx((i) => i + 1)}
-                          className="min-h-[42px] px-4 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-indigo-600 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                          className="min-h-[42px] px-4 rounded-xl bg-[#4A0E1A] hover:bg-[#7A1C2A] text-[#FFFDF9] text-xs font-semibold inline-flex items-center gap-1.5"
                         >
                           <span>Selanjutnya</span>
                           <ChevronRight className="w-4 h-4" />
@@ -1049,7 +1076,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                         <button
                           type="button"
                           onClick={() => finishExam(selectedAnswers)}
-                          className="min-h-[42px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+                          className="min-h-[42px] px-4 rounded-xl bg-[#7A1C2A] hover:bg-[#5E1420] text-[#FFFDF9] text-xs font-semibold"
                         >
                           Selesai & Lihat Skor
                         </button>
@@ -1060,8 +1087,8 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
               </div>
 
               {/* Desktop HUD Number Navigator */}
-              <aside className="hidden lg:block rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111318] p-4 h-fit space-y-3">
-                <div className="font-display text-sm font-bold text-slate-900 dark:text-zinc-100">
+              <aside className="hidden lg:block rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9] p-4 h-fit space-y-3">
+                <div className="font-display text-sm font-bold text-[#23171A]">
                   Navigasi Nomor
                 </div>
                 <div className="grid grid-cols-5 gap-2">
@@ -1075,11 +1102,11 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                         onClick={() => setCurrentIdx(idx)}
                         className={`h-9 rounded-lg font-mono-num text-xs font-bold border transition-colors ${
                           active
-                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300'
+                            ? 'border-[#7A1C2A] bg-[#F9EAEC] text-[#7A1C2A]'
                             : answered
-                            ? 'border-indigo-600 bg-indigo-600 text-white'
-                            : 'border-slate-200 dark:border-white/10 bg-[#F7F8FA] dark:bg-[#181B22] text-slate-600 dark:text-zinc-400'
-                        }`}
+                            ? 'border-[#7A1C2A] bg-[#7A1C2A] text-[#FFFDF9]'
+                            : 'border-[#E8DCCB] bg-[#FBF6EE] text-[#5C4449]'
+                          }`}
                       >
                         {idx + 1}
                       </button>
@@ -1089,7 +1116,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                 <button
                   type="button"
                   onClick={() => finishExam(selectedAnswers)}
-                  className="w-full min-h-[42px] rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-indigo-600 text-white text-xs font-semibold"
+                  className="w-full min-h-[42px] rounded-xl bg-[#4A0E1A] hover:bg-[#7A1C2A] text-[#FFFDF9] text-xs font-semibold"
                 >
                   Kumpulkan Kuis
                 </button>
@@ -1098,10 +1125,10 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
               {/* Mobile Sticky Bottom Quiz Controls */}
               <div
                 style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
-                className="md:hidden fixed bottom-16 inset-x-3 z-30 rounded-2xl border border-slate-200 dark:border-white/15 bg-white/95 dark:bg-[#111318]/95 backdrop-blur-md shadow-xl p-2 space-y-2"
+                className="md:hidden fixed bottom-16 inset-x-3 z-30 rounded-2xl border border-[#E8DCCB] bg-[#FFFDF9]/95 backdrop-blur-md shadow-xl p-2 space-y-2"
               >
                 {mobileNumDrawerOpen && (
-                  <div className="grid grid-cols-6 gap-1.5 p-1 border-b border-slate-100 dark:border-white/10 pb-2">
+                  <div className="grid grid-cols-6 gap-1.5 p-1 border-b border-[#E8DCCB]/80 pb-2">
                     {subject.quizzes.map((_, idx) => {
                       const answered = selectedAnswers[idx] !== undefined;
                       const active = idx === currentIdx;
@@ -1115,11 +1142,11 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                           }}
                           className={`min-h-[38px] rounded-lg font-mono-num text-xs font-bold border ${
                             active
-                              ? 'border-indigo-500 bg-indigo-50 text-indigo-600'
+                              ? 'border-[#7A1C2A] bg-[#F9EAEC] text-[#7A1C2A]'
                               : answered
-                              ? 'border-indigo-600 bg-indigo-600 text-white'
-                              : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400'
-                          }`}
+                              ? 'border-[#7A1C2A] bg-[#7A1C2A] text-[#FFFDF9]'
+                              : 'border-[#E8DCCB] text-[#5C4449]'
+                            }`}
                         >
                           {idx + 1}
                         </button>
@@ -1133,7 +1160,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                     type="button"
                     disabled={currentIdx === 0}
                     onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                    className="min-h-[44px] rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold disabled:opacity-40 inline-flex items-center justify-center gap-1"
+                    className="min-h-[44px] rounded-xl border border-[#E8DCCB] text-xs font-semibold disabled:opacity-40 inline-flex items-center justify-center gap-1"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>Prev</span>
@@ -1142,9 +1169,9 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setMobileNumDrawerOpen((o) => !o)}
-                    className="min-h-[44px] rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold inline-flex items-center justify-center gap-1"
+                    className="min-h-[44px] rounded-xl border border-[#E8DCCB] text-xs font-semibold inline-flex items-center justify-center gap-1"
                   >
-                    <Grid className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <Grid className="w-4 h-4 text-[#7A1C2A]" />
                     <span>Nomor</span>
                   </button>
 
@@ -1152,7 +1179,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setCurrentIdx((i) => i + 1)}
-                      className="min-h-[44px] rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold inline-flex items-center justify-center gap-1"
+                      className="min-h-[44px] rounded-xl bg-[#4A0E1A] text-[#FFFDF9] text-xs font-semibold inline-flex items-center justify-center gap-1"
                     >
                       <span>Next</span>
                       <ChevronRight className="w-4 h-4" />
@@ -1161,7 +1188,7 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                     <button
                       type="button"
                       onClick={() => finishExam(selectedAnswers)}
-                      className="min-h-[44px] rounded-xl bg-indigo-600 text-white text-xs font-semibold"
+                      className="min-h-[44px] rounded-xl bg-[#7A1C2A] text-[#FFFDF9] text-xs font-semibold"
                     >
                       Selesai
                     </button>
@@ -1172,6 +1199,32 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
           )}
         </section>
       )}
+
+      {/* Slide Image Zoom Lightbox */}
+      {zoomedSlide && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Perbesar Slide Materi"
+          className="fixed inset-0 z-50 bg-[#1B090D]/90 backdrop-blur-sm p-3 sm:p-6 flex flex-col items-center justify-center"
+          onClick={() => setZoomedSlide(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setZoomedSlide(null)}
+            aria-label="Tutup pratinjau slide"
+            className="self-end mb-3 min-h-[40px] min-w-[40px] rounded-xl bg-white/15 hover:bg-white/25 text-white inline-flex items-center justify-center"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={zoomedSlide}
+            alt="Slide diperbesar"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[85vh] object-contain rounded-xl bg-white shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 };
@@ -1181,17 +1234,17 @@ const EmptySubjectState: React.FC<{
   description: string;
   onOpenImport: () => void;
 }> = ({ title, description, onOpenImport }) => (
-  <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-white/80 dark:bg-[#111318]/70 p-8 text-center space-y-3">
-    <h3 className="font-display text-base font-bold text-slate-900 dark:text-zinc-100">
+  <div className="rounded-2xl border border-dashed border-[#D6C4AF] bg-[#FFFDF9]/85 p-8 text-center space-y-3">
+    <h3 className="font-display text-base font-bold text-[#23171A]">
       {title}
     </h3>
-    <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 max-w-md mx-auto">
+    <p className="font-novel text-xs sm:text-sm text-[#7A6469] max-w-md mx-auto">
       {description}
     </p>
     <button
       type="button"
       onClick={onOpenImport}
-      className="min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors"
+      className="min-h-[44px] px-4 rounded-xl bg-[#4A0E1A] hover:bg-[#7A1C2A] text-[#FFFDF9] text-xs font-semibold inline-flex items-center gap-2 transition-colors"
     >
       <FilePlus2 className="w-4 h-4" />
       <span>Bagikan / Impor Kisi-Kisi & Soal</span>

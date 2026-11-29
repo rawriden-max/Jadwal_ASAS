@@ -291,7 +291,7 @@ export const App: React.FC = () => {
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-slate-900">
+    <div className="min-h-screen flex flex-col bg-[#FBF6EE] text-[#23171A]">
       <TopBar
         selectedClass={progress.selectedClass}
         onSelectClass={handleSelectClass}

@@ -23,6 +23,7 @@ export const DEFAULT_PROGRESS: UserProgress = {
   importedContent: {},
   importedPacks: {},
   selectedPackBySubject: {},
+  ownedCommunityIds: [],
   h1Checklist: []
 };
 
@@ -53,6 +54,7 @@ export function loadProgress(): UserProgress {
         parsed.selectedPackBySubject && typeof parsed.selectedPackBySubject === 'object'
           ? parsed.selectedPackBySubject
           : {},
+      ownedCommunityIds: Array.isArray(parsed.ownedCommunityIds) ? parsed.ownedCommunityIds : [],
       h1Checklist: Array.isArray(parsed.h1Checklist) ? parsed.h1Checklist : []
     };
   } catch {

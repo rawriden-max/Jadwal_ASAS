@@ -38,6 +38,7 @@ import {
 } from '../types';
 import { MathRenderer } from './MathRenderer';
 import { SubjectIcon } from './SubjectIcon';
+import { CreatorBadge, parseAuthorBadge } from './CreatorBadge';
 
 interface SubjectDetailViewProps {
   subject: SubjectData;
@@ -48,6 +49,8 @@ interface SubjectDetailViewProps {
   activePackId?: string | null;
   onSelectPack?: (slug: SubjectSlug, packId: string) => void;
   onDeleteLocalPack?: (slug: SubjectSlug, packId: string) => void;
+  ownedCommunityIds?: string[];
+  onDeleteCommunityPack?: (slug: SubjectSlug, packId: string) => void;
   onRefreshCommunity?: () => void;
   loadingCommunity?: boolean;
   communityError?: string;
@@ -71,6 +74,8 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
   activePackId = null,
   onSelectPack,
   onDeleteLocalPack,
+  ownedCommunityIds = [],
+  onDeleteCommunityPack,
   onRefreshCommunity,
   loadingCommunity = false,
   communityError = '',
@@ -423,6 +428,9 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
             {packs.map((pack) => {
               const isSelected = activePackId === pack.id;
               const isClassMatch = pack.classId === selectedClass;
+              const authorParsed = parseAuthorBadge(pack.authorName);
+              const rawCommunityId = pack.origin === 'community' ? pack.id.replace(/^community-/, '') : '';
+              const isOwnedCommunity = pack.origin === 'community' && ownedCommunityIds.includes(rawCommunityId);
               const originLabel =
                 pack.origin === 'builtin'
                   ? 'Bawaan'
@@ -450,9 +458,14 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                 >
                   <div className="space-y-1">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-xs font-bold text-[#23171A] line-clamp-1">
-                        {pack.authorName}
-                        {pack.classId ? ` · ${pack.classId === 'ALL' ? 'Semua Kelas' : pack.classId}` : ''}
+                      <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#23171A] leading-snug">
+                        <span className="line-clamp-1">{authorParsed.displayName}</span>
+                        {authorParsed.isCreator && <CreatorBadge />}
+                        {pack.classId && (
+                          <span className="font-normal text-[#7A6469]">
+                            · {pack.classId === 'ALL' ? 'Semua Kelas' : pack.classId}
+                          </span>
+                        )}
                       </span>
                       <div className="flex items-center gap-1 shrink-0">
                         <span
@@ -473,9 +486,32 @@ export const SubjectDetailView: React.FC<SubjectDetailViewProps> = ({
                               onDeleteLocalPack(subject.slug, pack.id);
                             }}
                             aria-label={`Hapus paket ${pack.title}`}
+                            title="Hapus paket lokal ini"
                             className="h-5 w-5 rounded inline-flex items-center justify-center text-[#8A6D72] hover:text-[#7A1C2A] hover:bg-[#F9EAEC]"
                           >
                             <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                        {pack.origin === 'community' && onDeleteCommunityPack && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteCommunityPack(subject.slug, pack.id);
+                            }}
+                            aria-label={`Tarik / hapus kiriman komunitas ${pack.title}`}
+                            title={
+                              isOwnedCommunity
+                                ? 'Tarik & hapus kiriman saya dari komunitas'
+                                : 'Hapus kiriman komunitas (butuh Passcode Admin)'
+                            }
+                            className={`h-5 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-semibold transition-colors ${isOwnedCommunity
+                              ? 'bg-[#FCE8EA] text-[#8F1D2C] hover:bg-[#7A1C2A] hover:text-white'
+                              : 'text-[#8A6D72] hover:text-[#7A1C2A] hover:bg-[#F9EAEC]'
+                              }`}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            {isOwnedCommunity && <span>Tarik</span>}
                           </button>
                         )}
                       </div>

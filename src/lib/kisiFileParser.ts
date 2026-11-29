@@ -327,13 +327,40 @@ export async function renderPdfPagesToImages(
 
 const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp)$/i;
 
-export async function compressImageFileToDataUrl(file: File, maxWidth = 900): Promise<string> {
+export const MAX_PHOTO_BATCH_BYTES = 2.5 * 1024 * 1024;
+export const MAX_PHOTO_COUNT = 12;
+
+export function isImageFile(file: File): boolean {
+  return IMAGE_EXT_REGEX.test(file.name) || file.type.startsWith('image/');
+}
+
+export type ParsePhotoBatchResult =
+  | {
+      ok: true;
+      chapter: Chapter;
+      photoCount: number;
+      totalMb: string;
+    }
+  | {
+      ok: false;
+      capacityExceeded: true;
+      photoCount: number;
+      totalMb: string;
+      maxMb: string;
+      reason: string;
+    };
+
+export async function compressImageFileToDataUrl(
+  file: File,
+  maxWidth = 1080,
+  quality = 0.78
+): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Gagal memuat file gambar.'));
+      el.onerror = () => reject(new Error(`Gagal memuat gambar "${file.name}".`));
       el.src = url;
     });
     const ratio = img.width > maxWidth ? maxWidth / img.width : 1;
@@ -347,34 +374,76 @@ export async function compressImageFileToDataUrl(file: File, maxWidth = 900): Pr
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
-    return canvas.toDataURL('image/jpeg', 0.72);
+    return canvas.toDataURL('image/jpeg', quality);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-export async function ocrImageFile(file: File): Promise<string[]> {
-  try {
-    const { createWorker } = await import('tesseract.js');
-    let worker;
-    try {
-      worker = await createWorker('ind+eng');
-    } catch {
-      worker = await createWorker('eng');
-    }
-    try {
-      const res = await worker.recognize(file);
-      const raw = res?.data?.text || '';
-      return raw
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
-    } finally {
-      await worker.terminate();
-    }
-  } catch {
-    return [];
+export async function parsePhotoFiles(files: File[]): Promise<ParsePhotoBatchResult> {
+  const maxMb = (MAX_PHOTO_BATCH_BYTES / (1024 * 1024)).toFixed(1);
+  if (files.length > MAX_PHOTO_COUNT) {
+    const estMb = (
+      files.reduce((sum, f) => sum + f.size, 0) /
+      (1024 * 1024)
+    ).toFixed(2);
+    return {
+      ok: false,
+      capacityExceeded: true,
+      photoCount: files.length,
+      totalMb: estMb,
+      maxMb,
+      reason: `Kamu memilih ${files.length} foto (batas maksimal ${MAX_PHOTO_COUNT} foto sekali kirim).`
+    };
   }
+
+  const images: string[] = [];
+  let totalBytes = 0;
+
+  for (const file of files) {
+    const dataUrl = await compressImageFileToDataUrl(file, 1080, 0.78);
+    if (!dataUrl) continue;
+    totalBytes += Math.round(dataUrl.length * 0.75);
+    images.push(dataUrl);
+  }
+
+  const totalMb = (totalBytes / (1024 * 1024)).toFixed(2);
+  if (totalBytes > MAX_PHOTO_BATCH_BYTES) {
+    return {
+      ok: false,
+      capacityExceeded: true,
+      photoCount: images.length,
+      totalMb,
+      maxMb,
+      reason: `Total ukuran ${images.length} foto (${totalMb} MB) melebihi kapasitas maksimal (${maxMb} MB).`
+    };
+  }
+
+  const stamp = Date.now();
+  const baseTitle =
+    files.length === 1
+      ? cleanFileTitleFromName(files[0].name)
+      : `Galeri Foto Materi (${images.length} Foto)`;
+
+  return {
+    ok: true,
+    photoCount: images.length,
+    totalMb,
+    chapter: {
+      id: `photo-gallery-${stamp}`,
+      code: 'FOTO-01',
+      title: baseTitle,
+      summary: `${images.length} foto asli lampiran siswa (klik foto untuk memperbesar).`,
+      blocks: [
+        {
+          type: 'concept',
+          title: `Lampiran Foto (${images.length} Gambar)`,
+          content: 'Menampilkan foto asli tanpa perubahan teks agar tulisan dan rumus tetap jernih.',
+          images
+        }
+      ]
+    }
+  };
 }
 
 export async function extractRawTextLines(
@@ -382,9 +451,8 @@ export async function extractRawTextLines(
 ): Promise<{ rawLines: string[]; sourceFormat: string; text: string }> {
   const lowerName = file.name.toLowerCase();
 
-  if (IMAGE_EXT_REGEX.test(lowerName)) {
-    const rawLines = await ocrImageFile(file);
-    return { rawLines, sourceFormat: 'Gambar OCR', text: rawLines.join('\n') };
+  if (isImageFile(file)) {
+    throw new Error('File gambar langsung disimpan sebagai foto asli (tanpa konversi teks).');
   }
 
   if (lowerName.endsWith('.docx')) {
@@ -496,21 +564,11 @@ export async function parseKisiFile(file: File): Promise<ParsedKisiFileResult> {
     return { lines, detectedCount: lines.length, sourceFormat: 'Teks (.txt/.md)' };
   }
 
-  if (IMAGE_EXT_REGEX.test(lowerName)) {
-    const raw = await ocrImageFile(file);
-    const lines = raw.length > 45 ? extractConciseTopics(raw, 30) : cleanRawLines(raw, 35);
-    if (lines.length === 0) {
-      const cleanTitle = cleanFileTitleFromName(file.name);
-      return {
-        lines: [`${cleanTitle} | Mempelajari catatan dari foto ${cleanTitle}`],
-        detectedCount: 1,
-        sourceFormat: 'Foto / Gambar'
-      };
-    }
-    return { lines, detectedCount: lines.length, sourceFormat: 'Foto / Gambar (OCR)' };
+  if (isImageFile(file)) {
+    throw new Error('File foto sebaiknya diunggah lewat tab Materi atau Upload Pintar agar tampil sebagai gambar asli.');
   }
 
-  throw new Error('Format file belum didukung. Gunakan file PDF, Word (.docx), Gambar (.jpg/.png), .txt, atau .csv.');
+  throw new Error('Format file belum didukung. Gunakan file PDF, Word (.docx), .txt, atau .csv.');
 }
 
 export async function parseMateriFile(file: File): Promise<ParsedMateriFileResult> {
@@ -885,59 +943,19 @@ export async function parseSmartUploadFile(file: File): Promise<SmartUploadResul
     };
   }
 
-  if (IMAGE_EXT_REGEX.test(lowerName)) {
-    const [dataUrl, rawLines] = await Promise.all([
-      compressImageFileToDataUrl(file),
-      ocrImageFile(file)
-    ]);
-
-    const { questions, remainingLines } = extractQuestionsFromLines(rawLines, stamp);
-    const extractedKisi = extractConciseTopics(remainingLines, 30);
-    const kisiLines =
-      extractedKisi.length > 0
-        ? extractedKisi
-        : [`${cleanTitle} | Mempelajari catatan & soal dari gambar ${cleanTitle}`];
-
-    const proseChapters = buildChaptersFromProse(remainingLines, cleanTitle, stamp);
-    const chapters: Chapter[] =
-      proseChapters.length > 0
-        ? proseChapters.map((ch, idx) =>
-            idx === 0 && dataUrl
-              ? {
-                  ...ch,
-                  blocks: ch.blocks.map((b, bIdx) =>
-                    bIdx === 0 ? { ...b, images: [dataUrl] } : b
-                  )
-                }
-              : ch
-          )
-        : dataUrl
-        ? [
-            {
-              id: `smart-img-${stamp}`,
-              code: 'FOTO-01',
-              title: cleanTitle,
-              summary: 'Lampiran gambar materi / catatan siswa.',
-              blocks: [
-                {
-                  type: 'concept',
-                  title: 'Gambar Lampiran',
-                  content: 'Klik gambar di bawah untuk memperbesar.',
-                  images: [dataUrl]
-                }
-              ]
-            }
-          ]
-        : [];
-
+  if (isImageFile(file)) {
+    const photoRes = await parsePhotoFiles([file]);
+    if (!photoRes.ok) {
+      throw new Error(photoRes.reason);
+    }
     return {
       title: cleanTitle,
-      kisiLines,
-      chapters,
-      questions,
-      sourceFormat: 'Gambar (OCR + Lampiran)',
+      kisiLines: [],
+      chapters: [photoRes.chapter],
+      questions: [],
+      sourceFormat: 'Foto Asli',
       isImageBasedPdf: false,
-      summaryNote: `Gambar diproses: ${kisiLines.length} indikator/kisi, ${chapters.length} bab materi (+ foto asli), dan ${questions.length} latihan soal.`
+      summaryNote: `Foto asli berhasil dilampirkan ke tab Materi (${photoRes.totalMb} MB) tanpa diubah ke teks.`
     };
   }
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Cloud,
   CloudOff,
@@ -36,6 +37,7 @@ import {
   SubjectSlug,
   UserProgress
 } from '../types';
+import { CreatorBadge, parseAuthorBadge } from './CreatorBadge';
 
 interface ImportExportModalProps {
   open: boolean;
@@ -51,6 +53,7 @@ interface ImportExportModalProps {
     }
   ) => void;
   onSaveMaterialPack?: (pack: MaterialPack) => void;
+  onRecordOwnedCommunityId?: (id: string) => void;
   onCommunityChanged?: () => void;
   onSuccessToast?: (message: string) => void;
   onReplaceProgress: (next: UserProgress) => void;
@@ -101,6 +104,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   onClose,
   onImportToSubject,
   onSaveMaterialPack,
+  onRecordOwnedCommunityId,
   onCommunityChanged,
   onSuccessToast,
   onReplaceProgress
@@ -142,6 +146,12 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   const [copiedTemplate, setCopiedTemplate] = useState(false);
 
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [capacityAlert, setCapacityAlert] = useState<{
+    reason: string;
+    totalMb: string;
+    maxMb: string;
+    photoCount: number;
+  } | null>(null);
   const [shareUrl, setShareUrl] = useState('');
   const [copiedShare, setCopiedShare] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -260,14 +270,42 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
     ALL_SUBJECTS.find((s) => s.slug === targetSlug)?.name || targetSlug;
 
   const handleSmartFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
+    if (files.length === 0) return;
     setParsingSmartFile(true);
     setStatusMsg(null);
     try {
-      const { parseSmartUploadFile } = await import('../lib/kisiFileParser');
-      const res = await parseSmartUploadFile(file);
+      const { isImageFile, parsePhotoFiles, parseSmartUploadFile } = await import(
+        '../lib/kisiFileParser'
+      );
+
+      if (files.length > 1 || isImageFile(files[0])) {
+        const imageFiles = files.filter((f) => isImageFile(f));
+        if (imageFiles.length === 0) {
+          throw new Error('Jika memilih banyak file sekaligus, gunakan file foto/gambar (.jpg/.png/.webp).');
+        }
+        const photoRes = await parsePhotoFiles(imageFiles);
+        if (!photoRes.ok) {
+          setCapacityAlert({
+            reason: photoRes.reason,
+            totalMb: photoRes.totalMb,
+            maxMb: photoRes.maxMb,
+            photoCount: photoRes.photoCount
+          });
+          return;
+        }
+        setDraftChapters((prev) => [...prev, photoRes.chapter]);
+        if (!packTitle.trim()) setPackTitle(photoRes.chapter.title);
+        setFormSection('materi');
+        setStatusMsg({
+          type: 'ok',
+          text: `${photoRes.photoCount} foto asli (${photoRes.totalMb} MB) ditambahkan ke tab Materi tanpa diubah ke teks. Tinggal klik "Kirim ke Semua (Online)" atau "Simpan ke Perangkat"!`
+        });
+        return;
+      }
+
+      const res = await parseSmartUploadFile(files[0]);
 
       if (res.kisiLines.length > 0) {
         const joined = res.kisiLines.join('\n');
@@ -502,6 +540,9 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
         setStatusMsg({ type: 'err', text: res.error });
         return;
       }
+      if (res.item?.id) {
+        onRecordOwnedCommunityId?.(res.item.id);
+      }
       if (inputMode === 'form') resetFormDrafts();
       onCommunityChanged?.();
       onSuccessToast?.(`Berhasil dikirim ke semua siswa (${targetSubjectName})!`);
@@ -560,13 +601,41 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   };
 
   const handleMateriFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
+    if (files.length === 0) return;
     setParsingMateriFile(true);
     setStatusMsg(null);
     try {
-      const { parseMateriFile, parseSmartUploadFile } = await import('../lib/kisiFileParser');
+      const { isImageFile, parseMateriFile, parsePhotoFiles, parseSmartUploadFile } = await import(
+        '../lib/kisiFileParser'
+      );
+
+      if (files.length > 1 || isImageFile(files[0])) {
+        const imageFiles = files.filter((f) => isImageFile(f));
+        if (imageFiles.length === 0) {
+          throw new Error('Pilih foto/gambar (.jpg/.png/.webp) untuk upload banyak sekaligus.');
+        }
+        const photoRes = await parsePhotoFiles(imageFiles);
+        if (!photoRes.ok) {
+          setCapacityAlert({
+            reason: photoRes.reason,
+            totalMb: photoRes.totalMb,
+            maxMb: photoRes.maxMb,
+            photoCount: photoRes.photoCount
+          });
+          return;
+        }
+        setDraftChapters((prev) => [...prev, photoRes.chapter]);
+        if (!packTitle.trim()) setPackTitle(photoRes.chapter.title);
+        setStatusMsg({
+          type: 'ok',
+          text: `${photoRes.photoCount} foto asli (${photoRes.totalMb} MB) berhasil ditambahkan sebagai galeri materi.`
+        });
+        return;
+      }
+
+      const file = files[0];
       if (file.name.toLowerCase().endsWith('.pdf')) {
         const smart = await parseSmartUploadFile(file);
         if (smart.isImageBasedPdf && smart.chapters.length > 0) {
@@ -914,7 +983,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                             : 'Upload Pintar (Sat-Set · 1 File Langsung Terpisah)'}
                         </div>
                         <div className="text-[11px] text-[#5C4449]">
-                          Upload 1 file PDF / Word / Gambar (JPG/PNG) / CSV, otomatis dipisah ke Kisi-Kisi, Materi & Soal
+                          Bisa pilih 1 PDF / Word / CSV, atau langsung pilih banyak Foto sekaligus (5+ foto tetap tampil foto asli)
                         </div>
                       </div>
                     </div>
@@ -924,6 +993,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                     <input
                       id="smart-file-upload"
                       type="file"
+                      multiple
                       accept=".pdf,.docx,.txt,.md,.csv,.tsv,.png,.jpg,.jpeg,.webp"
                       disabled={parsingSmartFile}
                       onChange={(e) => void handleSmartFileUpload(e)}
@@ -1066,6 +1136,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                         <input
                           id="materi-file-upload"
                           type="file"
+                          multiple
                           accept=".pdf,.docx,.txt,.md,.csv,.tsv,.png,.jpg,.jpeg,.webp"
                           disabled={parsingMateriFile}
                           onChange={(e) => void handleMateriFileUpload(e)}
@@ -1531,6 +1602,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                         const kisiLen = item.payload_json?.kisiKisi?.length || 0;
                         const chLen = item.payload_json?.chapters?.length || 0;
                         const qLen = item.payload_json?.quizzes?.length || 0;
+                        const authorParsed = parseAuthorBadge(item.author_name);
                         return (
                           <div
                             key={item.id}
@@ -1541,6 +1613,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                                 <span className="text-xs font-bold text-[#23171A] truncate">
                                   {item.title}
                                 </span>
+                                {authorParsed.isCreator && <CreatorBadge />}
                                 {cls === progress.selectedClass && (
                                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#EBF4EE] text-[#1F5E3B]">
                                     Cocok {progress.selectedClass}
@@ -1548,7 +1621,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                                 )}
                               </div>
                               <div className="text-[11px] font-mono-num text-[#7A6469]">
-                                Oleh {item.author_name}
+                                Oleh {authorParsed.displayName}
                                 {cls ? ` · ${cls === 'ALL' ? 'Semua Kelas' : cls}` : ''}
                                 {note ? ` · ${note}` : ''} | {kisiLen} kisi · {chLen} bab · {qLen} soal
                               </div>
@@ -1603,6 +1676,55 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
           )}
         </div>
       </div>
+
+      {/* Elman-Style Full-Screen Capacity Warning Modal */}
+      {capacityAlert && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-label="Kapasitas Upload Terlampaui"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#23171A]/75 backdrop-blur-md"
+          onClick={() => setCapacityAlert(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border-2 border-[#7A1C2A] bg-[#FFFDF9] p-6 shadow-[0_20px_60px_rgba(74,14,26,0.5)] text-center space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-[#F9EAEC] border border-[#E4B8BF] text-[#7A1C2A] flex items-center justify-center animate-pulse">
+              <AlertTriangle className="w-8 h-8" />
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[#7A1C2A]">
+                PERINGATAN KAPASITAS FILE
+              </span>
+              <h4 className="font-display text-xl font-extrabold text-[#23171A]">
+                Kapasitas Upload Terlampaui
+              </h4>
+              <p className="text-xs text-[#4A2E33] leading-relaxed">
+                {capacityAlert.reason}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#EBD2A7] bg-[#FDF3E3] p-3.5 text-left text-xs text-[#6B400E] space-y-1.5">
+              <div className="font-bold text-[#4A0E1A]">
+                Solusi Cepat (Supaya Tetap Bisa Diupload):
+              </div>
+              <p className="leading-relaxed">
+                Gabungkan foto-foto tersebut menjadi <strong>1 file PDF yang sudah dikompres</strong> (pakai iLovePDF / Smallpdf / fitur Print to PDF), lalu upload file PDF-nya di tombol Upload Pintar!
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setCapacityAlert(null)}
+              className="w-full min-h-[46px] rounded-xl bg-[#7A1C2A] hover:bg-[#5E1420] text-[#FFFDF9] text-sm font-bold transition-colors"
+            >
+              Mengerti, Ubah ke PDF Dulu
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link2, Play, X } from 'lucide-react';
 import { SUBJECTS_BY_SLUG } from '../data/subjects';
 import { SharedQuizPayload } from '../types';
+import { CreatorBadge, parseAuthorBadge } from './CreatorBadge';
 
 interface SharedQuizModalProps {
   payload: SharedQuizPayload | null;
@@ -61,13 +62,16 @@ export const SharedQuizModal: React.FC<SharedQuizModalProps> = ({
           <p className="text-xs text-[#7A6469]">
             Mapel: <strong className="text-[#23171A]">{subject?.name || payload.subjectSlug}</strong>
           </p>
-          {(payload.author || payload.classId || payload.roleNote) && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              {payload.author && (
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#F5EDE0] text-[#4A2E33]">
-                  Dari: {payload.author}
-                </span>
-              )}
+          {(payload.author || payload.classId || payload.roleNote) && (() => {
+            const authorParsed = payload.author ? parseAuthorBadge(payload.author) : null;
+            return (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {authorParsed && (
+                  <span className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#F5EDE0] text-[#4A2E33]">
+                    <span>Dari: {authorParsed.displayName}</span>
+                    {authorParsed.isCreator && <CreatorBadge />}
+                  </span>
+                )}
               {payload.classId && (
                 <span className="font-mono-num text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F9EAEC] text-[#7A1C2A]">
                   {payload.classId === 'ALL' ? 'Semua Kelas' : `Kelas ${payload.classId}`}
@@ -78,8 +82,9 @@ export const SharedQuizModal: React.FC<SharedQuizModalProps> = ({
                   {payload.roleNote}
                 </span>
               )}
-            </div>
-          )}
+              </div>
+            );
+          })()}
         </div>
 
         <div className="grid grid-cols-3 gap-2 font-mono-num text-center">

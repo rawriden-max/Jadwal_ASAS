@@ -160,6 +160,7 @@ export interface UserProgress {
   importedContent: Partial<Record<SubjectSlug, ImportedSubjectContent>>;
   importedPacks?: Partial<Record<SubjectSlug, MaterialPack[]>>;
   selectedPackBySubject?: Partial<Record<SubjectSlug, string>>;
+  ownedCommunityIds?: string[];
   h1Checklist: string[];
 }
 

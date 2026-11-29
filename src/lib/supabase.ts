@@ -115,3 +115,17 @@ export async function deleteCommunityItem(
   }
   return { ok: true };
 }
+
+export async function deleteOwnedCommunityItem(
+  id: string
+): Promise<{ ok: boolean; error?: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { ok: false, error: 'Supabase belum dikonfigurasi.' };
+  }
+  const { error } = await client.from('community_items').delete().eq('id', id);
+  if (error) {
+    return { ok: false, error: formatSupabaseError(error.message) };
+  }
+  return { ok: true };
+}

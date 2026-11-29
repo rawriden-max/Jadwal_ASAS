@@ -22,6 +22,8 @@ import {
   saveProgress
 } from './lib/storage';
 import {
+  deleteCommunityItem,
+  deleteOwnedCommunityItem,
   fetchCommunityItems,
   isSupabaseConfigured,
   subscribeCommunityChanges
@@ -262,6 +264,64 @@ export const App: React.FC = () => {
     }));
   };
 
+  const handleRecordOwnedCommunityId = (id: string) => {
+    if (!id) return;
+    setProgress((p) => {
+      const prev = p.ownedCommunityIds || [];
+      if (prev.includes(id)) return p;
+      return {
+        ...p,
+        ownedCommunityIds: [id, ...prev]
+      };
+    });
+  };
+
+  const handleDeleteCommunityPack = async (slug: SubjectSlug, packId: string) => {
+    const rawId = packId.replace(/^community-/, '');
+    const isOwned = (progress.ownedCommunityIds || []).includes(rawId);
+
+    let ok = false;
+    let errMsg = '';
+
+    if (isOwned) {
+      const confirmed = window.confirm(
+        'Tarik dan hapus kiriman ini dari Bank Komunitas? Semua teman tidak akan melihat materi ini lagi.'
+      );
+      if (!confirmed) return;
+      const res = await deleteOwnedCommunityItem(rawId);
+      ok = res.ok;
+      errMsg = res.error || '';
+    } else {
+      const passcode = window.prompt(
+        'Masukkan Admin Passcode untuk menghapus kiriman komunitas ini dari server:'
+      );
+      if (!passcode || !passcode.trim()) return;
+      const res = await deleteCommunityItem(rawId, passcode.trim());
+      ok = res.ok;
+      errMsg = res.error || '';
+    }
+
+    if (!ok) {
+      showToast(errMsg || 'Gagal menghapus kiriman dari Bank Komunitas.');
+      return;
+    }
+
+    setCommunityItems((prev) => prev.filter((item) => item.id !== rawId));
+    setProgress((p) => {
+      const nextSelected = { ...(p.selectedPackBySubject || {}) };
+      if (nextSelected[slug] === packId) {
+        delete nextSelected[slug];
+      }
+      return {
+        ...p,
+        ownedCommunityIds: (p.ownedCommunityIds || []).filter((id) => id !== rawId),
+        selectedPackBySubject: nextSelected
+      };
+    });
+    void refreshCommunity();
+    showToast('Kiriman berhasil ditarik dan dihapus dari komunitas.');
+  };
+
   const handleAcceptSharedQuiz = (payload: SharedQuizPayload) => {
     const newPack: MaterialPack = {
       id: `shared-${Date.now()}`,
@@ -348,6 +408,8 @@ export const App: React.FC = () => {
                 activePackId={activeSubjectPackId}
                 onSelectPack={handleSelectPack}
                 onDeleteLocalPack={handleDeleteLocalPack}
+                ownedCommunityIds={progress.ownedCommunityIds || []}
+                onDeleteCommunityPack={(slug, packId) => void handleDeleteCommunityPack(slug, packId)}
                 onRefreshCommunity={isSupabaseConfigured ? () => void refreshCommunity() : undefined}
                 loadingCommunity={loadingCommunity}
                 communityError={communityError}
@@ -411,6 +473,7 @@ export const App: React.FC = () => {
         onClose={() => setImportModalOpen(false)}
         onImportToSubject={handleImportToSubject}
         onSaveMaterialPack={handleSaveMaterialPack}
+        onRecordOwnedCommunityId={handleRecordOwnedCommunityId}
         onCommunityChanged={refreshCommunity}
         onSuccessToast={showToast}
         onReplaceProgress={(next) => setProgress(next)}

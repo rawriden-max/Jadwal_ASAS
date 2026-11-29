@@ -1,5 +1,6 @@
 import { getSessionsForClass } from '../data/schedule';
 import { getSubjectsForClass } from '../data/subjects';
+import { parseAuthorBadge } from '../components/CreatorBadge';
 import {
   Chapter,
   ClassId,
@@ -141,7 +142,8 @@ export function getResolvedSubject(
   const activePack = packs.find((p) => p.id === activeId);
   if (!activePack) return subject;
 
-  const metaParts = [activePack.authorName];
+  const parsedAuthor = parseAuthorBadge(activePack.authorName);
+  const metaParts = [parsedAuthor.displayName];
   if (activePack.classId) {
     metaParts.push(activePack.classId === 'ALL' ? 'Semua Kelas' : activePack.classId);
   }
